@@ -640,7 +640,179 @@
   const aiImgStyle = document.getElementById('aiImgStyle');
   const aiImgWithCaption = document.getElementById('aiImgWithCaption');
   const btnAnalyzeImgPlan = document.getElementById('btnAnalyzeImgPlan');
-  let aiImgSuggestions = [];
+  // Keep a reference to the original block so other inserts cannot shift the target.
+  const picSingle = document.getElementById('picCurrent');
+  const picBar = document.getElementById('btnAiImageBar');
+  const picText = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+  const picBlocks = () => Array.from(C.editor.children).filter(el => picText(el) && !el.matches('figure,img'));
+  let session, captured;
+  function selectionBlock() {
+    const s = window.getSelection();
+    if (!s?.rangeCount || !C.editor.contains(s.anchorNode) || !C.editor.contains(s.focusNode)) return;
+    let el = s.getRangeAt(0).endContainer;
+    while (el && el.parentNode !== C.editor) el = el.parentNode;
+    return el && {el, text:s.toString().trim().slice(0,350)};
+  }
+  picBar.addEventListener('pointerdown', () => { captured = selectionBlock(); });
+  function startPictures() {
+    document.querySelector('#aiImgModeTabs [data-imgtab="inline"]').click();
+    const picked = captured || selectionBlock();
+    captured = null;
+    const article = C.getActiveArticle()?.id;
+    const blocks = picBlocks();
+    const target = blocks.includes(picked?.el) ? picked.el : blocks[0];
+    if (!session || session.article !== article || (session.target && !C.editor.contains(session.target))) {
+      session = { article, drafts:new Map(), plans:[], target };
+    }
+    if (blocks.includes(picked?.el)) {
+      session.target = target;
+      const draft=session.drafts.get(target);
+      if (draft && !draft.busy && (draft.inserted || (!draft.url && picked.text && draft.original !== picked.text))) session.drafts.delete(target);
+    }
+    session.selected = picked?.text;
+    if (!session.plans.length || picked) session.mode = 'single';
+    drawPictures();
+    aiImgModal.querySelector('.modal-box').scrollTop = 0;
+  }
+  function imageStyle() {
+    return aiImgStyle.value === 'auto' ? '杂志编辑摄影，主题风格：' + (window.FolioThemes?.getThemeById(C.state.themeId)?.name || '极简留白') : aiImgStyle.value;
+  }
+  function drawPictures() {
+    const ctx = session;
+    const single = ctx.mode === 'single';
+    const busy = ctx.pending || [...ctx.drafts.values(),...ctx.plans].some(i=>i.busy);
+    btnAnalyzeImgPlan.disabled = !!busy;
+    btnAnalyzeImgPlan.textContent = ctx.pending ? '分析中…' : single && ctx.plans.length ? '查看推荐' : ctx.plans.length ? '重新推荐' : '全文推荐';
+    picSingle.classList.toggle('active',single);
+    picSingle.disabled = !!busy;
+    aiImgList.replaceChildren();
+    if (!ctx.drafts.has(ctx.target)) ctx.drafts.set(ctx.target,{target:ctx.target,original:ctx.selected,prompt:ctx.selected || picText(ctx.target).slice(0,350) || C.articleTitle.value || ''});
+    const items = single ? [ctx.drafts.get(ctx.target)] : ctx.plans;
+    const blocks = picBlocks();
+    items.forEach((item,index)=>{
+      const card = document.createElement('section');
+      card.className='pic-card';
+      card.innerHTML = `
+        <div class="pic-fields">
+          <label>插入位置<select class="mini-select pic-pos"></select></label>
+          <small class="pic-excerpt"></small>
+          <label>画面描述<textarea class="ai-img-input" rows="3" placeholder="描述主体、场景和光线，或直接使用段落内容"></textarea></label>
+          <label class="pic-cap">图注（选填）<input class="ai-img-input" placeholder="写一句图片说明"></label>
+        </div>
+        <div class="pic-view">
+          <div class="pic-preview"></div>
+          <div class="pic-actions">
+            <input hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+            <button class="btn pic-file">本地图片</button>
+            <button class="btn pic-gen">生成预览</button>
+            <button class="btn primary pic-insert">插入正文</button>
+          </div>
+          <small role="status"></small>
+        </div>`;
+      const find = s=>card.querySelector(s);
+      const pos=find('select'), prompt=find('textarea'), cap=find('.pic-cap input'), note=find('[role=status]');
+      const gen=find('.pic-gen'), insert=find('.pic-insert'), file=find('[type=file]');
+      blocks.forEach((el,i)=>pos.add(new Option('第 '+(i+1)+' 段后 · '+picText(el).slice(0,26),String(i))));
+      pos.add(new Option('文章末尾','-1'));
+      pos.value=String(blocks.indexOf(item.target));
+      const excerpt=()=>{find('.pic-excerpt').hidden=single && !!item.target;find('.pic-excerpt').textContent = (single?'':'推荐 '+(index+1)+' · ')+(item.reason || picText(item.target).slice(0,65) || '可直接上传图片，也可填写描述后生成');};
+      excerpt();
+      pos.onchange=()=>{
+        const target=blocks[Number(pos.value)];
+        if(single){
+          ctx.target=target;ctx.selected='';
+          if(item.url && !item.inserted && target!==item.target){
+            ctx.drafts.delete(item.target);item.target=target;ctx.drafts.set(target,item);
+          }
+          drawPictures();
+        }else{item.target=target;excerpt();}
+      };
+      prompt.value=item.prompt;
+      prompt.oninput=()=>{item.prompt=prompt.value;item.en='';};
+      cap.value=item.caption || '';
+      cap.oninput=()=>item.caption=cap.value;
+      find('.pic-cap').hidden=!aiImgWithCaption.checked;
+      const preview=find('.pic-preview');
+      if(item.url){
+        const img=new Image();img.alt='配图预览';img.src=item.url;preview.append(img);
+      }else preview.textContent=item.busy?'正在准备图片…':'生成或上传后在这里预览';
+      gen.textContent=item.busy?'处理中…':item.url?'重新生成':'生成预览';
+      gen.classList.toggle('primary',!item.url);
+      insert.textContent=item.inserted?'已插入':'插入正文';
+      insert.disabled=!!busy || !item.url || !!item.inserted;
+      card.querySelectorAll('button:not(.pic-insert),input,textarea,select').forEach(el=>el.disabled=!!busy);
+      note.textContent=item.message || '';
+      async function prepare(load){
+        if(item.busy)return;
+        item.busy=true;item.message='';drawPictures();
+        try{
+          const url=await load();
+          if(!/^(data:image\/(png|webp|gif|jpe?g);base64,|https:\/\/)/i.test(url))throw Error('图片格式不支持');
+          const img=new Image();img.src=url;await img.decode();
+          item.url=url;item.inserted=false;item.message='预览已就绪，确认位置后插入。';
+        }catch(err){item.message='未能载入图片：'+err.message+(item.url?'，已保留上次预览。':'');}
+        finally{item.busy=false;if(session===ctx)drawPictures();}
+      }
+      gen.onclick=()=>{
+        if(!item.prompt.trim()){prompt.focus();note.textContent='请先填写画面描述';return;}
+        prepare(()=>generateImageViaProvider({prompt:item.en || item.prompt,style:imageStyle(),ratio:aiImgRatio.value,title:C.articleTitle.value}));
+      };
+      find('.pic-file').onclick=()=>file.click();
+      file.onchange=()=>{
+        const f=file.files[0];if(!f)return;
+        prepare(()=>new Promise((ok,fail)=>{
+          const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>fail(Error('读取失败'));r.readAsDataURL(f);
+        }));
+      };
+      insert.onclick=()=>{
+        if(!item.url || item.inserted || session!==ctx)return;
+        if(ctx.article!==C.getActiveArticle()?.id || (item.target && item.target.parentNode!==C.editor)){
+          note.textContent='正文位置已变化，请重新打开配图。';return;
+        }
+        C.saveHistorySnapshot('插入配图前');C.pushUndo(true);
+        const fig=document.createElement('figure'),img=new Image();
+        img.src=item.url;img.alt=(item.caption || item.prompt || '正文配图').slice(0,60);fig.append(img);
+        if(aiImgWithCaption.checked && item.caption?.trim()){
+          const caption=document.createElement('figcaption');caption.textContent=item.caption.trim();fig.append(caption);
+        }
+        if(item.target)item.target.after(fig);else C.editor.append(fig);
+        item.inserted=true;item.message='已插入，可按 Ctrl+Z 撤销。';
+        C.applyTypography();C.saveDraft(true);drawPictures();
+        if(items.every(i=>i.inserted)){closeAiImgModal();fig.scrollIntoView({block:'center'});C.showToast('配图已插入 · Ctrl+Z 撤销');}
+      };
+      aiImgList.append(card);
+    });
+  }
+  aiImgWithCaption.onchange=()=>drawPictures();
+  picSingle.onclick=()=>{session.mode='single';setAiImgStatus('');drawPictures();};
+  btnAnalyzeImgPlan.onclick=async()=>{
+    const ctx=session;
+    if(ctx.mode==='single' && ctx.plans.length){ctx.mode='all';drawPictures();return;}
+    const nodes=Array.from(C.editor.children);
+    const paragraphs=nodes.map((el,idx)=>({idx,text:picText(el).slice(0,160)})).filter(b=>b.text && !nodes[b.idx].matches('figure,img')).slice(0,40);
+    if(!paragraphs.length)return setAiImgStatus('请先输入正文，或在单段配图中直接上传图片。',true);
+    if(ctx.plans.some(i=>i.url&&!i.inserted) && !confirm('重新推荐会清除还未插入的推荐图片，继续吗？'))return;
+    ctx.pending=true;drawPictures();setAiImgStatus('正在分析文章，稍后可逐张预览…');
+    try{
+      const count=Number(aiImgCount.value);
+      const resp=await fetch('/api/image-plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:C.articleTitle.value,paragraphs,count,style:imageStyle(),ratio:aiImgRatio.value,themeName:window.FolioThemes?.getThemeById(C.state.themeId)?.name})});
+      const data=await resp.json();
+      if(session!==ctx)return;
+      const seen=new Set(),plans=[];
+      for(const s of Array.isArray(data.suggestions)?data.suggestions:[]){
+        const i=Number(s?.afterIndex);
+        if(!paragraphs.some(b=>b.idx===i)||seen.has(i)||!s?.promptZh)continue;
+        seen.add(i);plans.push({target:nodes[i],prompt:String(s.promptZh),en:s.promptEn,caption:String(s.caption||''),reason:String(s.reason||'')});
+      }
+      if(!resp.ok||!plans.length)throw Error(data.error||'没有合适的推荐位置，请试试单段配图。');
+      ctx.plans=plans.slice(0,count);ctx.mode='all';setAiImgStatus('已找到 '+ctx.plans.length+' 处配图位置，可调整段落或上传本地图。');
+    }catch(e){if(session===ctx)setAiImgStatus('推荐失败：'+e.message,true);}
+    finally{ctx.pending=false;if(session===ctx)drawPictures();}
+  };
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!aiImgModal.classList.contains('hidden'))closeAiImgModal();
+  });
+
   function setAiImgStatus(msg, isErr = false) {
     if (!aiImgStatus) return;
     if (!msg) { aiImgStatus.classList.add('hidden'); aiImgStatus.textContent = ''; return; }
@@ -660,6 +832,7 @@
     if (tTitle && !tTitle.dataset.userEdited) tTitle.value = (C.articleTitle.value || '').trim() || '在这里输入封面主标题';
     if (typeof renderTypoCoverPreviews === 'function') renderTypoCoverPreviews();
     aiImgModal.classList.remove('hidden');
+    startPictures();
   }
   const closeAiImgModal = () => aiImgModal?.classList.add('hidden');
   document.getElementById('btnAiImageBar')?.addEventListener('click', openAiImgModal);
@@ -667,76 +840,6 @@
   document.getElementById('aiImgClose')?.addEventListener('click', closeAiImgModal);
   document.getElementById('aiImgDoneBtn')?.addEventListener('click', closeAiImgModal);
   document.getElementById('aiImgBackdrop')?.addEventListener('click', closeAiImgModal);
-  function renderAiImgCards() {
-    if (!aiImgList) return;
-    if (!aiImgSuggestions.length) {
-      aiImgList.innerHTML = '<div class="ai-img-empty">点击右上角「分析文章并推荐配图」，AI 会通读当前文章并推荐最合适的配图位置、画面描述与免费高清配图（绝不未经确认擅自插入）。</div>';
-      return;
-    }
-    aiImgList.innerHTML = '';
-    aiImgSuggestions.forEach((item, idx) => {
-      const card = document.createElement('div'); card.className = 'ai-img-card';
-      card.innerHTML = '<div class="ai-img-card-head"><span>配图建议 #' + (idx + 1) + ' · <span style="color:var(--theme);">' + (item.placementLabel || ('第 ' + (item.afterIndex + 1) + ' 块后')).replace(/</g, '&lt;') + '</span></span><button type="button" class="btn" style="padding:2px 8px;font-size:11px;" data-igact="ignore">忽略</button></div>'
-        + '<div class="ai-img-reason">推荐理由：' + (item.reason || '增强视觉呼吸感与场景代入').replace(/</g, '&lt;') + '</div>'
-        + '<div class="ai-img-fields"><div><div style="font-size:11px;color:var(--muted);margin-bottom:3px;">画面描述（可自由修改）</div><input type="text" class="ai-img-input" data-igfield="promptZh" value="' + (item.promptZh || '').replace(/"/g, '&quot;') + '" /></div><div><div style="font-size:11px;color:var(--muted);margin-bottom:3px;">图片说明（figcaption）</div><input type="text" class="ai-img-input" data-igfield="caption" value="' + (item.caption || '').replace(/"/g, '&quot;') + '" /></div></div>'
-        + '<div class="ai-img-preview-box">' + (item.generating ? '<span style="font-size:12px;color:var(--muted);padding:24px;">⏳ 正在使用 ' + ((document.getElementById('imgProviderSelect')?.value === 'openrouter') ? (document.getElementById('orImgModel')?.selectedOptions?.[0]?.text || 'OpenRouter') : (document.getElementById('builtinImgModel')?.selectedOptions?.[0]?.text?.split('（')[0] || 'Leonardo Lucid Origin')) + ' 生成高清配图，约需 5~10 秒...</span>' : (item.dataUrl ? '<img src="' + item.dataUrl + '" alt="' + (item.caption || 'AI 配图').replace(/"/g, '&quot;') + '" />' : '<span style="font-size:12px;color:var(--muted);padding:20px;">点击下方「AI 生成配图」或「上传本地图」预览效果</span>')) + '</div>'
-        + '<div class="ai-img-card-acts"><button type="button" class="btn primary" data-igact="gen" ' + (item.generating ? 'disabled' : '') + '>' + (item.dataUrl ? '↻ 重新生成' : '✨ AI 生成配图') + '</button><button type="button" class="btn" data-igact="upload">上传本地图</button><input type="file" accept="image/*" style="display:none" data-igfile="1" />' + (item.dataUrl ? '<a class="btn" href="' + item.dataUrl + '" download="folio-ai-image-' + (idx + 1) + '.jpg" style="text-decoration:none;">下载原图</a>' : '') + '<button type="button" class="btn" style="margin-left:auto;' + (item.inserted ? 'color:#059669;border-color:#10b981;' : '') + '" data-igact="insert" ' + (!item.dataUrl || item.inserted ? 'disabled' : '') + '>' + (item.inserted ? '✅ 已插入文章' : '确认插入文章') + '</button></div>';
-      const zhInput = card.querySelector('input[data-igfield="promptZh"]');
-      const capInput = card.querySelector('input[data-igfield="caption"]');
-      zhInput?.addEventListener('input', () => { item.promptZh = zhInput.value; item.promptDirty = true; });
-      capInput?.addEventListener('input', () => { item.caption = capInput.value; });
-      card.querySelector('button[data-igact="ignore"]')?.addEventListener('click', () => { aiImgSuggestions.splice(idx, 1); renderAiImgCards(); });
-      const fileInput = card.querySelector('input[data-igfile="1"]');
-      card.querySelector('button[data-igact="upload"]')?.addEventListener('click', () => fileInput?.click());
-      fileInput?.addEventListener('change', () => { const f = fileInput.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { item.dataUrl = r.result; item.inserted = false; renderAiImgCards(); }; r.readAsDataURL(f); });
-      card.querySelector('button[data-igact="gen"]')?.addEventListener('click', async () => {
-        item.generating = true; item.inserted = false; renderAiImgCards();
-        setAiImgStatus('正在生成第 ' + (idx + 1) + ' 张配图...');
-        try {
-          const promptToUse = (item.promptDirty || !item.promptEn) ? item.promptZh : item.promptEn;
-          item.dataUrl = await generateImageViaProvider({ prompt: promptToUse, ratio: aiImgRatio?.value || '16:9', title: C.articleTitle.value || '' });
-          setAiImgStatus('✅ 第 ' + (idx + 1) + ' 张配图生成完成，请预览满意后点击「确认插入文章」。');
-        } catch (err) { setAiImgStatus('第 ' + (idx + 1) + ' 张配图生成失败：' + err.message, true); }
-        finally { item.generating = false; renderAiImgCards(); }
-      });
-      card.querySelector('button[data-igact="insert"]')?.addEventListener('click', () => {
-        if (!item.dataUrl) return;
-        C.saveHistorySnapshot('插入 AI 配图前'); C.pushUndo(true);
-        const fig = document.createElement('figure');
-        const img = document.createElement('img');
-        img.src = item.dataUrl; img.alt = (item.caption || item.promptZh || 'AI 配图').slice(0, 60);
-        fig.appendChild(img);
-        if (aiImgWithCaption?.checked && (item.caption || '').trim()) { const cap = document.createElement('figcaption'); cap.textContent = item.caption.trim(); fig.appendChild(cap); }
-        const children = Array.from(C.editor.children);
-        const targetNode = children[Math.min(Math.max(0, Number(item.afterIndex) || 0), Math.max(0, children.length - 1))];
-        if (targetNode && targetNode.parentNode === C.editor) targetNode.insertAdjacentElement('afterend', fig);
-        else C.editor.appendChild(fig);
-        item.inserted = true; C.applyTypography(); C.saveDraft(true); renderAiImgCards();
-        C.showToast('✅ 已将配图插入对应章节（可按 Ctrl+Z 撤销）');
-      });
-      aiImgList.appendChild(card);
-    });
-  }
-  btnAnalyzeImgPlan?.addEventListener('click', async () => {
-    const blocks = Array.from(C.editor.children).map((el, idx) => ({ idx, text: (el.innerText || '').replace(/\s+/g, ' ').trim() })).filter((b) => b.text.length >= 6);
-    if (!blocks.length) { setAiImgStatus('当前文章正文为空，请先输入或粘贴文章内容。', true); return; }
-    const themeObj = window.FolioThemes?.getThemeById?.(C.state.themeId);
-    const themeName = themeObj ? (themeObj.name + ' (' + themeObj.en + ')') : '极简留白';
-    const chosenStyle = aiImgStyle?.value === 'auto' ? ('匹配「' + themeName + '」杂志编辑部美学，克制高级、无杂乱装饰') : aiImgStyle.value;
-    btnAnalyzeImgPlan.disabled = true;
-    setAiImgStatus('正在通读文章并规划最佳配图位置与画面描述...');
-    try {
-      const resp = await fetch('/api/image-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: C.articleTitle.value || '', paragraphs: blocks, count: Number(aiImgCount?.value || 2), style: chosenStyle, ratio: aiImgRatio?.value || '16:9', themeName }) });
-      const data = await resp.json();
-      if (!resp.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || ('HTTP ' + resp.status));
-      aiImgSuggestions = data.suggestions.map((s) => ({ ...s, dataUrl: '', generating: false, inserted: false }));
-      renderAiImgCards();
-      setAiImgStatus('✅ 已推荐 ' + aiImgSuggestions.length + ' 处配图位置，请点击「AI 生成配图」预览后决定是否插入。');
-    } catch (err) { setAiImgStatus('分析失败：' + err.message, true); }
-    finally { btnAnalyzeImgPlan.disabled = false; }
-  });
-
-
   const aiImgInlinePane = document.getElementById('aiImgInlinePane');
   const aiImgCoverPane = document.getElementById('aiImgCoverPane');
   document.getElementById('aiImgModeTabs')?.addEventListener('click', (e) => {
@@ -747,7 +850,7 @@
     aiImgCoverPane?.classList.toggle('hidden', tab === 'inline');
     document.getElementById('coverAiBox')?.classList.toggle('hidden', tab !== 'cover-ai');
     document.getElementById('coverTypoBox')?.classList.toggle('hidden', tab !== 'cover-typo');
-    document.getElementById('orImgEngineDetails')?.parentElement?.classList.toggle('hidden', tab === 'cover-typo');
+    document.getElementById('orImgEngineDetails').parentElement.hidden = tab === 'cover-typo';
     if (tab === 'cover-typo' && typeof renderTypoCoverPreviews === 'function') renderTypoCoverPreviews();
   });
   const aiCoverStyle = document.getElementById('aiCoverStyle');
