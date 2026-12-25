@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>版度 Folio · 公众号 / 今日头条极简排版编辑器</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=folio-1225d" />
 </head>
 <body class="mode-phone">
   <header class="topbar">
@@ -63,7 +63,7 @@
   <div class="workspace">
     <aside class="sidebar-left">
       <div class="panel-tabs" id="tplTabs"><button class="ptab active" data-cat="title">标题</button><button class="ptab" data-cat="card">卡片</button><button class="ptab" data-cat="image">图文</button><button class="ptab" data-cat="divider">分隔/引导</button></div>
-      <div class="panel-tip">点击插入；<b>选中正文后点击直接转换</b></div>
+      <div class="panel-tip">点击插入模板，<b>选中文字后点击可转换</b></div>
       <div class="tpl-list" id="tplList"></div>
     </aside>
     <main class="editor-stage">
@@ -83,7 +83,7 @@
         <button class="fmt-btn" data-cmd="insertUnorderedList" data-tip="无序列表"><svg class="ic" viewBox="0 0 24 24"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg></button>
         <button class="fmt-btn" data-cmd="insertOrderedList" data-tip="有序列表"><svg class="ic" viewBox="0 0 24 24"><line x1="10" x2="21" y1="6" y2="6"/><line x1="10" x2="21" y1="12" y2="12"/><line x1="10" x2="21" y1="18" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg></button>
         <button class="fmt-btn" id="btnInsertImg" data-tip="插入图片（支持多选）"><svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
-        <button class="fmt-btn" id="btnAiImageBar" data-tip="AI 智能配图（根据文章免费生图）"><svg class="ic" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span style="font-size:11.5px;margin-left:2px;">配图</span></button><input type="file" id="imgFileInput" accept="image/*" multiple style="display:none" />
+        <button class="fmt-btn" id="btnAiImageBar" data-tip="选中段落配图，或制作封面"><svg class="ic" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span style="font-size:11.5px;margin-left:2px;">配图</span></button><input type="file" id="imgFileInput" accept="image/*" multiple style="display:none" />
         <span class="sep"></span>
         <span id="imgTools" class="img-tools hidden">
           <span class="img-tools-label">图片:</span>
@@ -137,7 +137,7 @@
       </div>
     </main>
     <aside class="sidebar-right">
-      <div class="section-head-row"><span class="section-head">全文主题 (4 套)</span><div style="display:flex;gap:8px;align-items:center;"><button id="btnResetThemeDefaults" class="link-btn" title="恢复当前主题默认参数">恢复主题默认</button><button id="btnOpenThemeGallery" class="link-btn">对比预览</button></div></div><div class="editorial-theme-grid" id="editorialThemeGrid"></div><details class="typo-group" id="personalTemplatesGroup"><summary><span>个人模板 (<span id="personalTplCount">0</span>)</span></summary><div class="typo-body"><div style="display:flex;gap:6px;flex-wrap:wrap;"><button id="btnSavePersonalTpl" class="btn" style="flex:1;justify-content:center;font-size:12px;">+ 保存当前排版</button><button id="btnExportPersonalTpl" class="btn" style="font-size:11px;padding:4px 8px;">导出</button><button id="btnImportPersonalTpl" class="btn" style="font-size:11px;padding:4px 8px;">导入</button><input type="file" id="importPersonalTplInput" accept=".json" style="display:none" /></div><div id="personalTemplatesList" class="tpl-personal-list"></div></div></details><div class="section-head-row" style="margin-top:4px;"><span class="section-head">快捷配色</span><button id="btnResetAllTypo" class="link-btn">恢复默认</button></div>
+      <div class="section-head-row"><span class="section-head">全文主题 (4 套)</span><div style="display:flex;gap:8px;align-items:center;"><button id="btnResetThemeDefaults" class="link-btn" title="恢复当前主题默认参数">恢复主题默认</button><button id="btnOpenThemeGallery" class="link-btn">对比预览</button></div></div><div class="editorial-theme-grid" id="editorialThemeGrid"><p class="theme-load-note" role="status">正在加载主题…</p></div><details class="typo-group" id="personalTemplatesGroup"><summary><span>个人模板 (<span id="personalTplCount">0</span>)</span></summary><div class="typo-body"><div style="display:flex;gap:6px;flex-wrap:wrap;"><button id="btnSavePersonalTpl" class="btn" style="flex:1;justify-content:center;font-size:12px;">+ 保存当前排版</button><button id="btnExportPersonalTpl" class="btn" style="font-size:11px;padding:4px 8px;">导出</button><button id="btnImportPersonalTpl" class="btn" style="font-size:11px;padding:4px 8px;">导入</button><input type="file" id="importPersonalTplInput" accept=".json" style="display:none" /></div><div id="personalTemplatesList" class="tpl-personal-list"></div></div></details><div class="section-head-row" style="margin-top:4px;"><span class="section-head">快捷配色</span><button id="btnResetAllTypo" class="link-btn">恢复默认</button></div>
       <div class="theme-grid" id="themeGrid"></div>
       <details class="typo-group" open>
         <summary>基础排版</summary>
@@ -381,26 +381,36 @@
     </div>
   </div>
   
+  <dialog id="picStock" aria-labelledby="stockTitle">
+    <div class="modal-header"><span id="stockTitle">免费图库 · Openverse</span><button class="btn" id="stockClose">关闭</button></div>
+    <form id="stockForm"><input type="search" required maxlength="100" class="ai-img-input" aria-label="搜索关键词" placeholder="输入关键词，例如 electric car"><button class="btn primary">搜索</button></form>
+    <p>只搜索 CC0 和公有领域标记图片。请在来源页核对授权，搜索词会发送至 Openverse。</p>
+    <p role="status" id="stockStatus"></p><div id="stockGrid"></div>
+  </dialog>
   <div id="aiImgModal" class="modal hidden">
     <div class="modal-backdrop" id="aiImgBackdrop"></div>
     <div class="modal-box" style="width:820px;max-width:96vw;max-height:92vh;">
       <div class="modal-header">
-        <span>AI 智能配图 &amp; 公众号封面（免费内置生图）</span>
+        <span>文章配图</span>
         <button id="aiImgClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
-      <div class="preview-tabs" id="aiImgModeTabs"><button type="button" class="ptab active" data-imgtab="cover-ai">AI 画面封面 (2.35:1)</button><button type="button" class="ptab" data-imgtab="cover-typo">杂志文字封面（0秒出图）</button><button type="button" class="ptab" data-imgtab="inline">正文插图推荐</button></div>
-      <div class="ai-img-body hidden" id="aiImgInlinePane">
+      <div class="preview-tabs" id="aiImgModeTabs"><button class="ptab active" data-imgtab="inline">正文配图</button><button class="ptab" data-imgtab="cover-ai">AI 封面</button><button class="ptab" data-imgtab="cover-typo">文字封面</button></div>
+      <div id="picRoute">
+        <div class="ai-img-ctrl"><label for="imgProviderSelect">生图渠道</label><select id="imgProviderSelect" class="mini-select"><option value="auto" selected>智能选择 · 免费优先</option><option value="builtin">Cloudflare AI</option><option value="sana">Pollinations · SANA</option><option value="openrouter">OpenRouter API（自备 Key）</option></select></div>
+        <small id="routeHint" role="status"></small>
+      </div>
+      <div class="ai-img-body" id="aiImgInlinePane"><div class="pic-tools"><button class="btn" id="picCurrent">单段配图</button><span class="pic-spacer"></span><div class="ai-img-ctrl"><select id="aiImgCount" aria-label="推荐数量" class="mini-select"><option value="1">1 张</option><option value="2" selected>2 张（推荐）</option><option value="3">3 张</option></select></div><button id="btnAnalyzeImgPlan" class="btn" style="align-self:flex-end;">全文推荐</button></div>
         <div class="ai-img-controls">
-          <div class="ai-img-ctrl"><label>配图数量</label><select id="aiImgCount" class="mini-select"><option value="1">1 张</option><option value="2" selected>2 张（推荐）</option><option value="3">3 张</option></select></div>
+          
           <div class="ai-img-ctrl"><label>图片比例</label><select id="aiImgRatio" class="mini-select"><option value="16:9" selected>16:9 横版</option><option value="4:3">4:3 杂志</option><option value="1:1">1:1 方形</option></select></div>
           <div class="ai-img-ctrl" style="flex:1.4;"><label>视觉风格</label><select id="aiImgStyle" class="mini-select"><option value="auto" selected>自动匹配当前主题气质</option><option value="真实纪实摄影，柔和自然光，杂志级构图">真实纪实摄影</option><option value="极简现代编辑部扁平插画，克制低饱和配色">极简杂志插画</option><option value="科技数码产品摄影，干净光影，高级极简">科技数码质感</option><option value="温暖生活胶片摄影，柔和暖色调，呼吸感留白">温暖生活胶片</option></select></div>
           <label class="ai-img-cap-chk"><input type="checkbox" id="aiImgWithCaption" checked /> 附带图注</label>
-          <button id="btnAnalyzeImgPlan" class="btn primary" style="align-self:flex-end;">分析文章并推荐配图</button>
+          
         </div>
-        <div id="aiImgStatus" class="ai-status hidden"></div>
-        <div id="aiImgList" class="ai-img-list"><div class="ai-img-empty">点击右上角「分析文章并推荐配图」，AI 会通读当前文章并推荐最合适的配图位置、画面描述与免费高清配图（绝不未经确认擅自插入）。</div></div>
+        <div id="aiImgStatus" role="status" class="ai-status hidden"></div>
+        <div id="aiImgList" class="ai-img-list"></div>
       </div>
-      <div class="ai-img-body" id="aiImgCoverPane">
+      <div class="ai-img-body hidden" id="aiImgCoverPane">
         
         <div id="coverTypoBox" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
           <div class="ai-img-controls">
@@ -415,31 +425,38 @@
           <div class="ai-img-controls">
             <div class="ai-img-ctrl" style="flex:1.3;"><label>封面视觉风格</label><select id="aiCoverStyle" class="mini-select"><option value="auto" selected>自动匹配当前主题气质</option><option value="cinematic editorial photography, soft natural light, centered subject">高级摄影大片</option><option value="minimalist modern magazine editorial illustration, muted palette, centered">极简杂志插画</option><option value="clean tech product photography, studio lighting, minimalist, centered">科技数码质感</option><option value="dark luxury editorial atmosphere, subtle moody lighting, centered">深色商务氛围</option></select></div>
             <label class="ai-img-cap-chk"><input type="checkbox" id="aiCoverTitleOverlay" /> 叠加极简标题文字</label>
-            <button id="btnGenCover" class="btn primary" style="align-self:flex-end;">✨ AI 一键生成封面</button>
+            <button id="btnGenCover" class="btn primary" style="align-self:flex-end;">生成封面</button><button class="btn" id="coverStock">免费图库</button>
           </div>
           <div class="ai-img-ctrl"><label>封面画面描述（留空则自动根据文章标题与正文构思，可自由修改）</label><input type="text" id="aiCoverPromptInput" class="ai-img-input" placeholder="例如：冬季清晨电动汽车驾驶舱内，方向盘暖色加热图标特写..." /></div>
           <div id="aiCoverStatus" class="ai-status hidden"></div>
-          <div id="aiCoverPreviewWrap" class="ai-cover-grid"><div class="ai-img-empty" style="grid-column:1 / -1;">点击「✨ AI 一键生成封面」生成画面；也可在下方展开配置 OpenRouter API 调用更高画质模型。</div></div>
+          <div id="aiCoverPreviewWrap" class="ai-cover-grid"><div class="ai-img-empty" style="grid-column:1 / -1;">生成封面或从免费图库选图，自动裁切横版和方形。</div></div>
         </div>
         
       </div>
-      <div style="padding:0 18px 10px;"><details class="typo-group" id="orImgEngineDetails" open>
-          <summary><span>免费生图模型选择（免配置 · 封面与正文插图通用）</span></summary>
+      <div style="padding:0 18px 10px;"><details class="typo-group" id="orImgEngineDetails">
+          <summary><span>高级设置 · 生图模型与密钥</span></summary>
           <div class="typo-body">
             <div class="ai-img-controls" style="padding:8px 10px;">
-              <div class="ai-img-ctrl"><label>生图渠道</label><select id="imgProviderSelect" class="mini-select"><option value="builtin" selected>内置免费模型（推荐）</option><option value="openrouter">OpenRouter API（自备 Key）</option></select></div>
-              <div class="ai-img-ctrl" id="builtinImgModelWrap" style="flex:2;"><label>选择免费生图模型（效果不满意可切换重试）</label><select id="builtinImgModel" class="mini-select"><option value="@cf/leonardo/lucid-origin" selected>Leonardo Lucid Origin（杂志光影质感 · 免费推荐）</option><option value="@cf/leonardo/phoenix-1.0">Leonardo Phoenix 1.0（语义精准 / 插画风 · 免费）</option><option value="@cf/black-forest-labs/flux-1-schnell">Flux-1-Schnell 精绘版（极速写实 · 免费）</option></select></div>
+              
+              <div class="ai-img-ctrl" id="builtinImgModelWrap" style="flex:2;"><label>Cloudflare 模型（共享每日额度）</label><select id="builtinImgModel" class="mini-select"><option value="@cf/leonardo/lucid-origin" selected>Leonardo Lucid Origin（杂志光影质感 · 免费推荐）</option><option value="@cf/leonardo/phoenix-1.0">Leonardo Phoenix 1.0（语义精准 / 插画风 · 免费）</option><option value="@cf/black-forest-labs/flux-1-schnell">Flux-1-Schnell 精绘版（极速写实 · 免费）</option></select></div>
               <div class="ai-img-ctrl hidden" id="orImgKeyWrap" style="flex:1.2;"><label>OpenRouter API Key（仅存本机）</label><input type="password" id="orImgApiKey" class="ai-img-input" placeholder="sk-or-v1-..." /></div>
               <div class="ai-img-ctrl hidden" id="orImgModelWrap" style="flex:1.2;"><label>OpenRouter 模型 ID（支持手填）</label><select id="orImgModel" class="mini-select"><option value="black-forest-labs/flux.2-pro">FLUX.2 Pro (高画质摄影 · 推荐)</option><option value="bytedance-seed/seedream-4.5">字节 Seedream 4.5 (中文理解极强)</option><option value="black-forest-labs/flux.2-flex">FLUX.2 Flex (精准构图)</option><option value="sourceful/riverflow-v2-pro">Riverflow Pro (杂志视觉)</option></select></div>
             </div>
           </div>
         </details></div>
-      <div class="modal-footer"><span style="margin-right:auto;font-size:11.5px;color:var(--muted);">生成由 Cloudflare Workers AI 免费提供 · 插入后支持 Ctrl+Z 撤销</span><button id="aiImgDoneBtn" class="btn">关闭</button></div>
+      <div class="modal-footer"><span style="margin-right:auto;font-size:11.5px;color:var(--muted);">确认后才会插入正文 · Ctrl+Z 撤销</span><button id="aiImgDoneBtn" class="btn">关闭</button></div>
     </div>
   </div>
-  <script src="db.js"></script>
-  <script src="themes.js"></script>
-  <script src="app.js"></script>
-  <script src="p1-features.js"></script>
+  <script src="db.js?v=folio-1225d"></script>
+  <script src="themes.js?v=folio-1225d"></script>
+  <script src="app.js?v=folio-1225d"></script>
+  <script src="p1-features.js?v=folio-1225d"></script>
+  <script>
+    if (!document.querySelector('#editorialThemeGrid .ed-theme-card')) {
+      const note = document.querySelector('.theme-load-note');
+      if (note) note.textContent = '主题加载失败。请先确认草稿已保存，再刷新页面。';
+      for (const id of ['btnOpenThemeGallery', 'btnResetThemeDefaults']) document.getElementById(id).disabled = true;
+    }
+  </script>
 </body>
 </html>
