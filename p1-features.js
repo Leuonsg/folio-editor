@@ -413,6 +413,15 @@
       const card = document.createElement('div');
       card.className = 'ed-theme-card' + (curId === t.id ? ' active' : '');
       card.innerHTML = '<div class="ed-theme-thumb">' + t.thumbPreview + '</div><div class="ed-theme-name"><span>' + t.code + ' ' + t.name + (defId === t.id ? ' <span class="default-tag">默认</span>' : '') + '</span><span style="width:9px;height:9px;border-radius:50%;background:' + t.color + ';display:inline-block;"></span></div>';
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.setAttribute('aria-label', '预览' + t.name + (curId === t.id ? '，当前主题' : ''));
+      card.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (!event.repeat) card.click();
+        }
+      });
       card.addEventListener('click', () => openThemeGallery(t.id));
       editorialThemeGrid.appendChild(card);
     });
