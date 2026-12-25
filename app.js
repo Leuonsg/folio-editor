@@ -101,7 +101,14 @@
   }
 
   function renderTemplates() {
-    const list = getTemplates(state.themeColor)[state.activeCat] || [];
+    const templates = getTemplates(state.themeColor);
+    if (!Array.isArray(templates[state.activeCat])) state.activeCat = 'title';
+    const list = templates[state.activeCat];
+    document.querySelectorAll('#tplTabs [data-cat]').forEach(tab => {
+      const active = tab.dataset.cat === state.activeCat;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-pressed', String(active));
+    });
     tplList.innerHTML = '';
     list.forEach((tpl, idx) => {
       const card = document.createElement('div');
@@ -517,8 +524,7 @@
   document.getElementById('tplTabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.ptab');
     if (!btn) return;
-    document.querySelectorAll('.ptab').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
+    tplList.scrollTop = 0;
     state.activeCat = btn.dataset.cat;
     renderTemplates();
   });
