@@ -645,6 +645,40 @@
   const picBar = document.getElementById('btnAiImageBar');
   const picText = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
   const picBlocks = () => Array.from(C.editor.children).filter(el => picText(el) && !el.matches('figure,img'));
+  // Short, concrete alternatives when the scene planner is offline or out of quota.
+  // Read the selected passage before using the title as a fallback.
+  const sceneRules = [
+    [/加油站|成品油|加油枪|汽油|柴油|油价调整|油价下调|油价上涨|加满一箱|每升.*油|gas station/i,
+     '加油站的加油枪插在银色汽车的油箱口，背景是亮灯的加油机，无人物',
+     'Close-up of a fuel nozzle inserted into a silver car at a gas station, illuminated fuel pumps behind it, no people','gas station fuel pump'],
+    [/原油|炼油厂|石油输出|欧佩克|国际油价|布伦特|crude oil/i,'远景中的石油泵架和储油罐，工业管线延伸至地平线','Oil pumpjacks, pipelines and storage tanks on the horizon, wide industrial landscape','oil pumpjack'],
+    [/油价|油耗|燃油费/,'加油站前的汽车和加油机，突出油枪与车身，无人物','Cars beside fuel pumps at a gas station, visible fuel nozzles, no people','petrol station'],
+    [/充电桩|充电站|快充|超充|补能|charging station/i,'电动汽车停在充电站，充电枪连接车身，近景突出充电接口','Electric car plugged into an EV charging station, close view of the charging cable and socket','electric car charger'],
+    [/方向盘|座舱|车机/,'驾驶员视角的汽车座舱，方向盘与中控屏特写','Driver point of view inside a car, close-up of steering wheel and dashboard display','car steering wheel'],
+    [/动力电池|锂电池|电芯/,'工厂装配线上的动力电池模组，整齐排列的电芯','Electric vehicle battery modules and aligned lithium cells on a factory assembly line','battery cells'],
+    [/新能源汽车|电动汽车|纯电车|电动车/,'现代电动汽车行驶在城市道路上，侧前方视角','Modern electric vehicle on a city road, front three-quarter view','electric vehicle'],
+    [/光伏|太阳能电站/,'阳光照射下成排的光伏板，广角全景','Wide view of rows of solar panels in sunlight','solar panels'],
+    [/芯片|半导体/,'微距镜头下的芯片与电路板','Macro photograph of a semiconductor chip on a circuit board','microchip'],
+    [/数据中心|算力中心/,'数据中心内成排服务器机柜，走廊纵深视角','Rows of server racks in a data center, long aisle perspective','data center'],
+    [/房价|楼市|房地产/,'城市住宅楼群与街道，远景构图','Wide skyline of urban residential buildings and streets','residential buildings'],
+    [/高铁|动车组/,'高速列车驶入车站，站台侧面视角','High speed train arriving at a station platform','high speed train']
+  ];
+  function localScene(raw, title=C.articleTitle.value) {
+    const clean = String(raw || '').replace(/\s+/g,' ').replace(/\b\d{1,2}\s+[A-Z][A-Z ]{3,}/g,' ').trim();
+    const lead = clean.split(/[。！？\n]/).filter(Boolean);
+    const first = lead.slice(0,2).join('。');
+    const rule = [lead[0],first,clean,title].filter(Boolean)
+      .map(text=>sceneRules.find(([pattern])=>pattern.test(text))).find(Boolean);
+    if (!rule) return {prompt:(first || title || '').slice(0,110), excerpt:true};
+    const night = /今晚|午夜|夜间|夜晚|深夜|24时/.test(first);
+    return {prompt:(night?'夜间，':'')+rule[1],en:rule[2]+(night?', at night':''),query:rule[3]};
+  }
+  function suggestedScene(source) {
+    return {...localScene(source), source};
+  }
+  function stockQuery(term){
+    stockForm.querySelector('input').value=term || '';
+  }
   let session, captured;
   function selectionBlock() {
     const s = window.getSelection();
@@ -661,13 +695,17 @@
     const article = C.getActiveArticle()?.id;
     const blocks = picBlocks();
     const target = blocks.includes(picked?.el) ? picked.el : blocks[0];
-    if (!session || session.article !== article || (session.target && !C.editor.contains(session.target))) {
-      session = { article, drafts:new Map(), plans:[], target };
+    const revision=C.articleTitle.value+'\n'+picText(C.editor);
+    if(session && session.revision!==revision && aiCoverPromptInput.dataset.auto==='1'){
+      aiCoverPromptInput.value='';delete aiCoverPromptInput.dataset.en;
+    }
+    if (!session || session.revision!==revision || session.article !== article || (session.target && !C.editor.contains(session.target))) {
+      session = { article, revision, drafts:new Map(), plans:[], target };
     }
     if (blocks.includes(picked?.el)) {
       session.target = target;
       const draft=session.drafts.get(target);
-      if (draft && !draft.busy && (draft.inserted || (!draft.url && picked.text && draft.original !== picked.text))) session.drafts.delete(target);
+      if (draft && !draft.busy && (draft.inserted || (picked.text && draft.original !== picked.text))) session.drafts.delete(target);
     }
     session.selected = picked?.text;
     if (!session.plans.length || picked) session.mode = 'single';
@@ -686,7 +724,7 @@
     picSingle.classList.toggle('active',single);
     picSingle.disabled = !!busy;
     aiImgList.replaceChildren();
-    if (!ctx.drafts.has(ctx.target)) ctx.drafts.set(ctx.target,{target:ctx.target,original:ctx.selected,prompt:ctx.selected || picText(ctx.target).slice(0,350) || C.articleTitle.value || ''});
+    if (!ctx.drafts.has(ctx.target)) ctx.drafts.set(ctx.target,{target:ctx.target,original:ctx.selected,...suggestedScene(ctx.selected || picText(ctx.target))});
     const items = single ? [ctx.drafts.get(ctx.target)] : ctx.plans;
     const blocks = picBlocks();
     items.forEach((item,index)=>{
@@ -696,7 +734,10 @@
         <div class="pic-fields">
           <label>插入位置<select class="mini-select pic-pos"></select></label>
           <small class="pic-excerpt"></small>
-          <label>画面描述<textarea class="ai-img-input" rows="3" placeholder="描述主体、场景和光线，或直接使用段落内容"></textarea></label>
+          <label>画面描述<textarea class="ai-img-input" rows="3" placeholder="描述主体、场景和光线，避免粘贴整篇新闻"></textarea></label>
+          <small class="pic-guide"></small>
+          <button class="btn pic-refine" type="button">AI 提炼画面</button>
+          <details class="pic-language"><summary>查看英文画面描述</summary><small></small></details>
           <label class="pic-cap">图注（选填）<input class="ai-img-input" placeholder="写一句图片说明"></label>
         </div>
         <div class="pic-view">
@@ -722,19 +763,47 @@
         const target=blocks[Number(pos.value)];
         if(single){
           ctx.target=target;ctx.selected='';
-          if(item.url && !item.inserted && target!==item.target){
-            ctx.drafts.delete(item.target);item.target=target;ctx.drafts.set(target,item);
-          }
+
           drawPictures();
         }else{item.target=target;excerpt();}
       };
       prompt.value=item.prompt;
-      prompt.oninput=()=>{item.prompt=prompt.value;item.en='';};
+      const guide=find('.pic-guide'), language=find('.pic-language');
+      language.hidden=!item.en;
+      language.querySelector('small').textContent=item.en || '';
+      guide.textContent=item.excerpt?'已摘取原文。建议改写成具体物体、地点和动作再生成。':item.en?'生图优先使用下方英文描述，编辑后按你的输入生成。':'';
+      prompt.oninput=()=>{
+        item.prompt=prompt.value;item.edited=true;item.en='';item.excerpt=false;item.query='';
+        language.hidden=true;guide.textContent='';
+        if(item.url){item.message='当前显示上次预览，修改描述后请重新生成。';note.textContent=item.message;}
+      };
+      const refine=find('.pic-refine');
+      if(cloudBlocked())refine.style.display="none";
+      refine.title='把文章标题和选段交给 Cloudflare 提炼画面，不生成图片';
+      refine.onclick=async()=>{
+        const snippet=(item.source || picText(item.target) || item.prompt).slice(0,500);
+        if (!snippet || item.busy) return;
+        if(item.edited && !confirm('用 AI 提炼的场景替换当前画面描述？'))return;
+        item.busy=true;item.message='正在提炼画面…';drawPictures();
+        try{
+          const res=await fetch('/api/cover-prompt',{method:'POST',signal:AbortSignal.timeout(20000),
+            headers:{'Content-Type':'application/json'},body:JSON.stringify({
+              title:C.articleTitle.value.slice(0,120),snippet,style:imageStyle(),themeName:'正文插图'
+            })});
+          const data=await res.json();
+          if(!res.ok || !data.promptEn || !data.promptZh)throw Error(data.error || 'empty');
+          item.prompt=String(data.promptZh);item.en=String(data.promptEn);item.edited=false;
+          item.excerpt=false;item.message=item.url?'画面描述已更新，当前仍是上一张图。':'请核对画面，再生成预览。';
+        }catch(e){
+          if(quotaError(e.message))rememberLimit();
+          item.message='提炼暂不可用，已保留原描述。可手动修改或选用图库。';
+        }finally{item.busy=false;if(ctx===session)drawPictures();}
+      };
       cap.value=item.caption || '';
       cap.oninput=()=>item.caption=cap.value;
       find('.pic-cap').hidden=!aiImgWithCaption.checked;
       const preview=find('.pic-preview');
-      if(item.url){
+      if(item.url && !item.busy){
         const img=new Image();img.alt='配图预览';img.src=item.url;preview.append(img);
       }else preview.textContent=item.busy?'正在准备图片…':'生成或上传后在这里预览';
       gen.textContent=item.busy?'处理中…':item.url?'重新生成':'生成预览';
@@ -751,10 +820,10 @@
           if(!/^(data:image\/(png|webp|gif|jpe?g);base64,|https:\/\/)/i.test(url))throw Error('图片格式不支持');
           const img=new Image();img.src=url;await img.decode();
           item.url=url;item.inserted=false;item.message='预览已就绪，确认位置后插入。';
-        }catch(err){item.message='未能载入图片：'+err.message+(item.url?'，已保留上次预览。':'');}
+        }catch(err){item.message=(item.url?'当前显示上次预览，本次未更新。':'')+err.message;}
         finally{item.busy=false;if(session===ctx)drawPictures();}
       }
-      find('.pic-stock').onclick=()=>openStock(url=>prepare(async()=>url));
+      find('.pic-stock').onclick=()=>{stockQuery(item.query);openStock(url=>prepare(async()=>url));};
       gen.onclick=()=>{
         if(!item.prompt.trim()){prompt.focus();note.textContent='请先填写画面描述';return;}
         prepare(()=>generateImageViaProvider({prompt:item.en || item.prompt,style:imageStyle(),ratio:aiImgRatio.value,title:C.articleTitle.value}));
@@ -778,6 +847,7 @@
           const caption=document.createElement('figcaption');caption.textContent=item.caption.trim();fig.append(caption);
         }
         if(item.target)item.target.after(fig);else C.editor.append(fig);
+        ctx.revision=C.articleTitle.value+"\n"+picText(C.editor);
         item.inserted=true;item.message='已插入，可按 Ctrl+Z 撤销。';
         C.applyTypography();C.saveDraft(true);drawPictures();
         if(items.every(i=>i.inserted)){closeAiImgModal();fig.scrollIntoView({block:'center'});C.showToast('配图已插入 · Ctrl+Z 撤销');}
@@ -815,7 +885,7 @@
       const total=Math.min(Number(aiImgCount.value),paragraphs.length);
       ctx.plans=Array.from({length:total},(_,i)=>{
         const b=paragraphs[Math.floor((i+.5)*paragraphs.length/total)];
-        return {target:nodes[b.idx],prompt:b.text,reason:'本地选段 · 可修改描述或选用图库'};
+        return {target:nodes[b.idx],...suggestedScene(b.text),reason:'本地选段 · 可修改描述或选用图库'};
       });
       ctx.mode='all';setAiImgStatus('已按段落分布在本地选出 '+total+' 处位置，未使用 AI 推荐。');
     }
@@ -910,6 +980,9 @@
     aiCoverPreviewWrap.innerHTML = '<div class="ai-cover-card"><div class="ai-cover-card-title"><span>公众号头图封面 (2.35:1 · 900×383px)</span><a class="btn primary" style="padding:3px 10px;font-size:11.5px;text-decoration:none;" href="' + wideUrl + '" download="' + safeFile + '-封面900x383.jpg">下载头图封面</a></div><img src="' + wideUrl + '" alt="公众号头图封面 900x383" /></div><div class="ai-cover-card"><div class="ai-cover-card-title"><span>朋友圈/分享方图 (1:1)</span><a class="btn" style="padding:3px 8px;font-size:11px;text-decoration:none;" href="' + sqUrl + '" download="' + safeFile + '-方图1x1.jpg">下载方图</a></div><img src="' + sqUrl + '" alt="朋友圈方图预览" /></div>';
   }
   aiCoverTitleOverlay?.addEventListener('change', () => { if (lastCoverRawDataUrl) renderCoverPreviews(); });
+  aiCoverPromptInput.addEventListener('input',()=>{
+    delete aiCoverPromptInput.dataset.en;delete aiCoverPromptInput.dataset.auto;
+  });
   btnGenCover?.addEventListener('click', async () => {
     const title = (C.articleTitle.value || '').trim();
     const snippet = (C.editor.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500);
@@ -921,9 +994,14 @@
     try {
       let promptEn = '';
       const manualPrompt = (aiCoverPromptInput?.value || '').trim();
-      if (manualPrompt) { setAiCoverStatus('正在生成封面…'); promptEn = manualPrompt; }
+      const localCover=()=>{
+        const scene=localScene(title,snippet.slice(0,160));
+        aiCoverPromptInput.value=scene.prompt;
+        return scene.en || scene.prompt;
+      };
+      if (manualPrompt) { setAiCoverStatus('正在生成封面…'); promptEn = aiCoverPromptInput.dataset.en || manualPrompt; }
       else if(cloudBlocked() || imgProviderSelect.value==='sana'){
-        promptEn=title || snippet.slice(0,120);
+        promptEn=localCover();
       } else try {
         setAiCoverStatus('正在根据文章标题与正文构思封面画面...');
         const pResp = await fetch('/api/cover-prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, snippet, style: chosenStyle, themeName }) });
@@ -933,9 +1011,12 @@
         promptEn = pData.promptEn;
       } catch(err) {
         if(quotaError(err.message))rememberLimit();
-        promptEn=title || snippet.slice(0,120);
+        promptEn=localCover();
       }
-      if(!manualPrompt && !aiCoverPromptInput.value)aiCoverPromptInput.value=promptEn;
+      if(!manualPrompt){
+        if(!aiCoverPromptInput.value)aiCoverPromptInput.value=promptEn;
+        aiCoverPromptInput.dataset.auto='1';aiCoverPromptInput.dataset.en=promptEn;
+      }
       setAiCoverStatus('正在准备封面…');
       lastCoverRawDataUrl = await generateImageViaProvider({ prompt: promptEn, style: chosenStyle, ratio: '2.35:1', title });
       await renderCoverPreviews();
@@ -975,7 +1056,8 @@
     const left=Math.ceil((nextImage-Date.now())/1000);
     if(left>0)throw Error('请在 '+left+' 秒后再试，或使用免费图库。');
     const desc=Array.from(prompt.trim()).slice(0,350).join('');
-    const scene=desc+', '+style+', no text, no watermark';
+    const visualStyle=/插画|illustration/i.test(style)?'minimal editorial illustration':/胶片|film/i.test(style)?'warm film photography':/科技|product/i.test(style)?'clean product photography':/纪实/i.test(style)?'documentary photography':'realistic editorial photography';
+    const scene=desc+', '+visualStyle+', no text, no watermark';
     if(!confirm('使用免费的 Pollinations SANA？画面描述将出现在第三方请求网址中，请勿发送私密内容。\n\n'+scene))throw Error('已取消外部生图，可选免费图库。');
     const [width,height]=({'1:1':[768,768],'4:3':[768,576],'2.35:1':[768,327]})[ratio] || [768,432];
     nextImage=Date.now()+45000;
