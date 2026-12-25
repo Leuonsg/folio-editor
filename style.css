@@ -450,3 +450,38 @@ body.dark-mode .brand{background:#161B26;color:#ffffff}
   .topbar .brand{padding:3px 4px}
   .brand-svg{width:65px;height:26px}
 }
+
+/* 正文配图工作区 */
+#aiImgModal .modal-box{background:var(--surface);color:var(--text);overflow:auto}
+#aiImgModal .modal-box>*{flex-shrink:0}
+#aiImgModal .ai-img-body{flex:0 0 auto;overflow:visible}
+#aiImgModal .modal-header{position:sticky;top:0;z-index:2;background:var(--surface)}
+#aiImgModeTabs .ptab{font-size:13px;padding:8px}
+#aiImgModeTabs .active,.pic-tools .active{background:var(--theme-soft);color:var(--theme);font-weight:700}
+.pic-tools,.pic-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.pic-tools .ai-img-ctrl{min-width:0}
+.pic-spacer{flex:1}
+.pic-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;padding:15px;border:1px solid var(--border);border-radius:12px}
+.pic-fields,.pic-view{display:flex;flex-direction:column;gap:9px;min-width:0}
+.pic-fields label{font-size:12px;font-weight:600}
+.pic-fields label>*{display:block;margin-top:5px;width:100%;max-width:100%;font-weight:400;font-size:13px;line-height:1.55}
+.pic-fields textarea{resize:vertical;min-height:74px}
+.pic-card small{font-size:12px;color:var(--muted);line-height:1.55;overflow-wrap:anywhere}
+.pic-preview{display:grid;place-items:center;background:var(--surface-2);border:1px dashed var(--border);color:var(--muted);font-size:13px;border-radius:8px;overflow:hidden;min-height:162px;flex:1}
+.pic-preview img{width:100%;height:100%;max-height:250px;object-fit:contain}
+.pic-actions .btn{flex:1;white-space:nowrap;padding:8px 4px}
+#aiImgModal button:disabled{opacity:.5;cursor:default}
+#aiImgModal .ai-img-ctrl{max-width:100%}
+#aiImgModal select{min-width:0;max-width:100%}
+#aiImgModal .ai-img-controls{align-items:center}
+#aiImgModal .ai-img-ctrl:has(#aiImgStyle){min-width:150px}
+@media(max-width:720px){
+ #aiImgModal .modal-box{max-height:94dvh!important}
+ #aiImgModal .ai-img-body{padding:10px}
+ .pic-card{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}
+ .pic-preview{min-height:110px}
+ .pic-tools .btn,.pic-actions .btn{font-size:12px;padding:8px 5px}
+ .pic-tools{gap:4px}
+ #aiImgModeTabs{padding:6px}
+ #aiImgModal .modal-footer{flex-wrap:wrap;gap:6px}
+}
