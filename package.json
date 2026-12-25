@@ -1,0 +1,7 @@
+{
+  "name": "folio-editor",
+  "private": true,
+  "scripts": {
+    "build": "node -e \"const fs=require('fs');fs.mkdirSync('dist',{recursive:true});['index.html','style.css','db.js','themes.js','app.js','p1-features.js','favicon.svg','logo.svg'].forEach(f=>{if(fs.existsSync(f))fs.copyFileSync(f,'dist/'+f);});\""
+  }
+}
