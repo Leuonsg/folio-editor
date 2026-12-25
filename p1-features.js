@@ -1,0 +1,930 @@
+(() => {
+  const C = window.FolioCore;
+  if (!C) return;
+
+  const modeSwitch = document.getElementById('modeSwitch');
+  const btnExitFocus = document.getElementById('btnExitFocus');
+  const editorScroll = document.getElementById('editorScroll');
+  const dualPreviewScroll = document.getElementById('dualPreviewScroll');
+  const dualPreviewPane = document.getElementById('dualPreviewPane');
+  const dualPreviewTitle = document.getElementById('dualPreviewTitle');
+  const dualPreviewBody = document.getElementById('dualPreviewBody');
+  const dualMetaDate = document.getElementById('dualMetaDate');
+  const splitResizer = document.getElementById('splitResizer');
+  const toggleSyncScroll = document.getElementById('toggleSyncScroll');
+  if (dualMetaDate) dualMetaDate.textContent = new Date().toLocaleDateString('zh-CN');
+
+  let currentMode = localStorage.getItem('folio_work_mode') || 'phone';
+  function setWorkMode(mode) {
+    if (!['phone', 'focus', 'dual'].includes(mode)) mode = 'phone';
+    currentMode = mode;
+    document.body.classList.remove('mode-phone', 'mode-focus', 'mode-dual');
+    document.body.classList.add('mode-' + mode);
+    modeSwitch?.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+    try { localStorage.setItem('folio_work_mode', mode); } catch {}
+    if (mode === 'dual') syncDualPreview();
+    setTimeout(() => C.syncTitleHeight(), 60);
+  }
+  function syncDualPreview() {
+    if (currentMode !== 'dual' || !dualPreviewBody) return;
+    const dualPreviewPaper = document.getElementById('dualPreviewPaper');
+    if (dualPreviewTitle) dualPreviewTitle.textContent = C.articleTitle.value || '未命名文章';
+    dualPreviewBody.innerHTML = C.editor.innerHTML;
+    dualPreviewBody.querySelectorAll('[data-mp-raster]').forEach((el) => el.removeAttribute('data-mp-raster'));
+    if (window.FolioThemes && dualPreviewPaper) {
+      window.FolioThemes.applyThemeClasses(dualPreviewPaper, C.state.themeId, C.state);
+      dualPreviewPaper.classList.toggle('has-inline-h1', !!dualPreviewBody.querySelector(':scope > h1, :scope > .kicker'));
+    }
+  }
+  modeSwitch?.addEventListener('click', (e) => { const btn = e.target.closest('.mode-btn'); if (btn) setWorkMode(btn.dataset.mode); });
+  btnExitFocus?.addEventListener('click', () => setWorkMode('phone'));
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); setWorkMode(currentMode === 'focus' ? 'phone' : 'focus'); }
+  });
+  let isSyncingScroll = false;
+  editorScroll?.addEventListener('scroll', () => {
+    if (currentMode !== 'dual' || !toggleSyncScroll?.checked || isSyncingScroll || !dualPreviewScroll) return;
+    isSyncingScroll = true;
+    const ratio = editorScroll.scrollTop / Math.max(1, editorScroll.scrollHeight - editorScroll.clientHeight);
+    dualPreviewScroll.scrollTop = ratio * (dualPreviewScroll.scrollHeight - dualPreviewScroll.clientHeight);
+    requestAnimationFrame(() => { isSyncingScroll = false; });
+  });
+  dualPreviewScroll?.addEventListener('scroll', () => {
+    if (currentMode !== 'dual' || !toggleSyncScroll?.checked || isSyncingScroll || !editorScroll) return;
+    isSyncingScroll = true;
+    const ratio = dualPreviewScroll.scrollTop / Math.max(1, dualPreviewScroll.scrollHeight - dualPreviewScroll.clientHeight);
+    editorScroll.scrollTop = ratio * (editorScroll.scrollHeight - editorScroll.clientHeight);
+    requestAnimationFrame(() => { isSyncingScroll = false; });
+  });
+  if (splitResizer && dualPreviewPane) {
+    let dragging = false;
+    splitResizer.addEventListener('mousedown', (e) => { dragging = true; e.preventDefault(); });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const stageRect = document.getElementById('stageSplit')?.getBoundingClientRect();
+      if (!stageRect) return;
+      dualPreviewPane.style.flex = '0 0 ' + Math.max(320, Math.min(stageRect.width - 300, stageRect.right - e.clientX)) + 'px';
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+  }
+  C.articleTitle.addEventListener('input', syncDualPreview);
+  C.editor.addEventListener('input', syncDualPreview);
+  setWorkMode(currentMode);
+
+  const NUM_BINDINGS = [
+    { key: 'fontSize', range: 'fontSizeRange', num: 'fontSizeNum' },
+    { key: 'lineHeight', range: 'lineHeightRange', num: 'lineHeightNum' },
+    { key: 'letterSpacing', range: 'letterSpaceRange', num: 'letterSpaceNum' },
+    { key: 'paraSpacing', range: 'paraSpaceRange', num: 'paraSpaceNum' },
+    { key: 'pagePadding', range: 'pagePadRange', num: 'pagePadNum' },
+    { key: 'headingTop', range: 'headTopRange', num: 'headTopNum' },
+    { key: 'headingBottom', range: 'headBottomRange', num: 'headBottomNum' },
+    { key: 'cardPadding', range: 'cardPadRange', num: 'cardPadNum' },
+    { key: 'cardRadius', range: 'cardRadRange', num: 'cardRadNum' },
+    { key: 'imgRadius', range: 'imgRadRange', num: 'imgRadNum' },
+    { key: 'imgWidth', range: 'imgWidthRange', num: 'imgWidthNum' },
+    { key: 'dividerThickness', range: 'divThickRange', num: 'divThickNum' }
+  ];
+  const fontFamilySelect = document.getElementById('fontFamilySelect');
+  const bodyColorInput = document.getElementById('bodyColorInput');
+  const bodyColorHex = document.getElementById('bodyColorHex');
+  const titleColorInput = document.getElementById('titleColorInput');
+  const titleColorHex = document.getElementById('titleColorHex');
+
+  function syncTypoInputsFromState() {
+    NUM_BINDINGS.forEach(({ key, range, num }) => {
+      const rEl = document.getElementById(range), nEl = document.getElementById(num), val = C.state[key];
+      if (rEl && val !== undefined) rEl.value = val;
+      if (nEl && val !== undefined) nEl.value = val;
+    });
+    if (fontFamilySelect) fontFamilySelect.value = C.state.fontFamily || 'system';
+    if (bodyColorInput) { bodyColorInput.value = C.state.bodyColor || '#2b2b2b'; if (bodyColorHex) bodyColorHex.textContent = bodyColorInput.value; }
+    if (titleColorInput) { titleColorInput.value = C.state.titleColor || '#111827'; if (titleColorHex) titleColorHex.textContent = titleColorInput.value; }
+    const ti = document.getElementById('toggleIndent'), tj = document.getElementById('toggleJustify');
+    if (ti) ti.checked = !!C.state.indent;
+    if (tj) tj.checked = !!C.state.justify;
+  }
+  NUM_BINDINGS.forEach(({ key, range, num }) => {
+    const rEl = document.getElementById(range), nEl = document.getElementById(num);
+    const onChange = (val) => { const v = Number(val); if (Number.isNaN(v)) return; C.state[key] = v; if (rEl) rEl.value = v; if (nEl) nEl.value = v; C.applyTypography(); C.saveDraft(); };
+    rEl?.addEventListener('input', () => onChange(rEl.value));
+    nEl?.addEventListener('change', () => onChange(nEl.value));
+  });
+  fontFamilySelect?.addEventListener('change', () => { C.state.fontFamily = fontFamilySelect.value; C.applyTypography(); C.saveDraft(); });
+  bodyColorInput?.addEventListener('input', () => { C.state.bodyColor = bodyColorInput.value; if (bodyColorHex) bodyColorHex.textContent = bodyColorInput.value; C.applyTypography(); C.saveDraft(); });
+  titleColorInput?.addEventListener('input', () => { C.state.titleColor = titleColorInput.value; if (titleColorHex) titleColorHex.textContent = titleColorInput.value; C.applyTypography(); C.saveDraft(); });
+  document.querySelectorAll('.reset-dot[data-reset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.reset, defs = C.createDefaultState();
+      if (key in defs) { C.state[key] = defs[key]; syncTypoInputsFromState(); C.applyTypography(); C.saveDraft(); C.showToast('↺ 已恢复该项默认参数'); }
+    });
+  });
+  document.getElementById('btnResetAllTypo')?.addEventListener('click', () => {
+    C.pushUndo(true);
+    const plat = C.state.platform, color = C.state.themeColor;
+    Object.assign(C.state, C.createDefaultState(), { platform: plat, themeColor: color });
+    syncTypoInputsFromState(); C.applyTypography(); C.saveDraft(); C.showToast('↺ 已恢复全部默认排版参数');
+  });
+
+  function tryConvertSelection(cat, idx, tpl) {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
+    const range = sel.getRangeAt(0);
+    if (!C.editor.contains(range.commonAncestorContainer)) return false;
+    const text = sel.toString().trim();
+    if (!text) return false;
+    const c = C.state.themeColor, soft = C.hexToRgba(c, 0.08), mid = C.hexToRgba(c, 0.16);
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    const parasHtml = lines.map((l) => '<p style="margin:0 0 6px;font-size:14px;color:#374151;line-height:1.75;">' + esc(l) + '</p>').join('');
+    let html = '';
+    if (cat === 'title') {
+      if (idx === 0) html = C.buildGhostNumberHtml('01', 'SECTION 01', esc(text), c);
+      else if (idx === 1) html = '<section data-mp-block="1" style="margin:22px 0 12px;padding-left:12px;border-left:4px solid ' + c + ';" data-mp-border-left="1"><p style="margin:0;font-size:17px;font-weight:bold;color:#111827;line-height:1.4;">' + esc(text) + '</p></section>';
+      else if (idx === 2) html = '<section data-mp-block="1" style="margin:24px 0 14px;text-align:center;"><span data-mp-bg="1" style="display:inline-block;padding:6px 20px;border-radius:999px;background:' + c + ';color:#ffffff;font-size:15px;font-weight:bold;letter-spacing:1px;">' + esc(text) + '</span></section>';
+      else if (idx === 3) html = '<section data-mp-block="1" style="margin:22px 0 12px;border-bottom:1px solid ' + mid + ';padding-bottom:6px;" data-mp-border-bottom-soft="1"><span data-mp-bg="1" style="display:inline-block;padding:2px 8px;border-radius:4px;background:' + c + ';color:#fff;font-size:13px;font-weight:bold;margin-right:8px;">01</span><span style="font-size:16px;font-weight:bold;color:#111827;">' + esc(text) + '</span></section>';
+      else html = '<section data-mp-block="1" style="margin:24px 0 14px;text-align:center;"><p style="margin:0;font-size:17px;font-weight:bold;color:' + c + ';letter-spacing:1.5px;" data-mp-color="1">✦ ' + esc(text) + ' ✦</p></section>';
+    } else if (cat === 'card') {
+      if (idx === 0) html = '<section data-mp-block="1" data-mp-soft-bg="1" data-mp-border-left="1" style="margin:16px 0;padding:14px 16px;background:' + soft + ';border-left:4px solid ' + c + ';border-radius:6px;"><p style="margin:0 0 6px;font-weight:bold;color:' + c + ';font-size:14px;" data-mp-color="1">💡 划重点</p>' + parasHtml + '</section>';
+      else if (idx === 1) html = '<section data-mp-block="1" style="margin:18px 0;padding:18px 20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;"><p data-mp-color="1" style="margin:0;font-size:28px;line-height:1;color:' + c + ';font-family:Georgia,serif;">“</p>' + parasHtml + '</section>';
+      else html = '<section data-mp-block="1" style="margin:16px 0;padding:16px 18px;background:#ffffff;border:1px solid #e5e7eb;border-top:3px solid ' + c + ';border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.04);" data-mp-border-top="1">' + parasHtml + '</section>';
+    } else return false;
+    C.pushUndo(true);
+    range.deleteContents();
+    range.insertNode(range.createContextualFragment(html));
+    sel.removeAllRanges();
+    C.applyTypography(); C.syncRasterButton(); C.saveDraft();
+    C.showToast('✨ 已将选中文字转换为「' + tpl.name + '」');
+    return true;
+  }
+
+  const blockToolbar = document.getElementById('blockToolbar');
+  let activeBlock = null;
+  function hideBlockToolbar() { if (activeBlock) activeBlock.classList.remove('mp-block-active'); activeBlock = null; blockToolbar?.classList.add('hidden'); }
+  function positionBlockToolbar(blk) {
+    if (!blk || !blockToolbar) return;
+    const rect = blk.getBoundingClientRect();
+    blockToolbar.style.top = Math.max(60, rect.top - 34) + 'px';
+    blockToolbar.style.left = Math.min(window.innerWidth - 220, Math.max(12, rect.right - 205)) + 'px';
+    blockToolbar.classList.remove('hidden');
+  }
+  C.editor.addEventListener('click', (e) => {
+    const blk = e.target.closest('[data-mp-block="1"]');
+    if (blk && C.editor.contains(blk)) {
+      if (activeBlock && activeBlock !== blk) activeBlock.classList.remove('mp-block-active');
+      activeBlock = blk; activeBlock.classList.add('mp-block-active'); positionBlockToolbar(blk);
+    } else hideBlockToolbar();
+  });
+  editorScroll?.addEventListener('scroll', () => { if (activeBlock) positionBlockToolbar(activeBlock); });
+  blockToolbar?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-bact]');
+    if (!btn || !activeBlock) return;
+    const act = btn.dataset.bact;
+    C.pushUndo(true);
+    if (act === 'up' && activeBlock.previousElementSibling) { activeBlock.parentNode.insertBefore(activeBlock, activeBlock.previousElementSibling); positionBlockToolbar(activeBlock); }
+    else if (act === 'down' && activeBlock.nextElementSibling) { activeBlock.parentNode.insertBefore(activeBlock.nextElementSibling, activeBlock); positionBlockToolbar(activeBlock); }
+    else if (act === 'dup') { const clone = activeBlock.cloneNode(true); clone.classList.remove('mp-block-active'); activeBlock.insertAdjacentElement('afterend', clone); }
+    else if (act === 'plain') {
+      const lines = (activeBlock.innerText || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
+      const frag = document.createDocumentFragment();
+      lines.forEach((l) => { const p = document.createElement('p'); p.textContent = l; frag.appendChild(p); });
+      activeBlock.replaceWith(frag); hideBlockToolbar();
+    } else if (act === 'del') { activeBlock.remove(); hideBlockToolbar(); }
+    C.applyTypography(); C.syncRasterButton(); C.saveDraft();
+  });
+
+  const cleanModal = document.getElementById('cleanModal');
+  const cleanPreviewBox = document.getElementById('cleanPreviewBox');
+  const cleanPreviewMeta = document.getElementById('cleanPreviewMeta');
+  let pendingCleanHtml = null;
+  function runCleanupEngine() {
+    const opts = {
+      webStyle: document.getElementById('clnWebStyle')?.checked,
+      emptyLines: document.getElementById('clnEmptyLines')?.checked,
+      badHtml: document.getElementById('clnBadHtml')?.checked,
+      fontBg: document.getElementById('clnFontBg')?.checked,
+      md: document.getElementById('clnMarkdown')?.checked,
+      keepMedia: document.getElementById('clnKeepMedia')?.checked,
+      aiCite: document.getElementById('clnAiCite')?.checked,
+      punct: document.getElementById('clnPunct')?.checked,
+      spaces: document.getElementById('clnSpaces')?.checked,
+      mergeBreaks: document.getElementById('clnMergeBreaks')?.checked
+    };
+    const rawText = (C.editor.innerText || '').trim();
+    const hasMedia = !!C.editor.querySelector('img, table');
+    if (opts.md && !C.editor.querySelector('[data-mp-block="1"]') && !hasMedia && /(^#{1,3}\s|\*\*[^*]+\*\*|^>\s|^[-*]\s)/m.test(rawText)) {
+      let mdText = rawText;
+      if (opts.aiCite) mdText = mdText.replace(/\[\d+\]|【\d+】|\[\^\d+\]/g, '');
+      if (opts.punct) mdText = mdText.replace(/([\u4e00-\u9fa5]),/g, '$1，').replace(/([\u4e00-\u9fa5])\./g, '$1。').replace(/([\u4e00-\u9fa5]):/g, '$1：').replace(/([\u4e00-\u9fa5]);/g, '$1；');
+      if (opts.spaces) mdText = mdText.replace(/([\u4e00-\u9fa5])([A-Za-z0-9])/g, '$1 $2').replace(/([A-Za-z0-9])([\u4e00-\u9fa5])/g, '$1 $2');
+      return C.markdownToHtml(mdText);
+    }
+    const temp = document.createElement('div');
+    temp.innerHTML = C.editor.innerHTML;
+    if (opts.badHtml) temp.querySelectorAll('script, style, iframe, meta, link').forEach((n) => n.remove());
+    if (!opts.keepMedia) temp.querySelectorAll('img, table').forEach((n) => n.remove());
+    if (opts.webStyle || opts.fontBg) {
+      temp.querySelectorAll('*').forEach((el) => {
+        if (el.closest('[data-mp-block="1"]') || el.tagName === 'IMG' || el.tagName === 'TABLE' || el.closest('table')) return;
+        if (opts.webStyle) { el.removeAttribute('class'); el.removeAttribute('id'); }
+        if (opts.fontBg) { el.style.fontFamily = ''; el.style.backgroundColor = ''; el.style.background = ''; }
+      });
+    }
+    if (opts.emptyLines) temp.querySelectorAll('p, div').forEach((el) => { if (!el.querySelector('img, table') && !(el.textContent || '').trim()) el.remove(); });
+    const walker = document.createTreeWalker(temp, NodeFilter.SHOW_TEXT), textNodes = [];
+    let n; while ((n = walker.nextNode())) textNodes.push(n);
+    textNodes.forEach((tn) => {
+      if (tn.parentElement?.closest('pre, code')) return;
+      let v = tn.nodeValue || '';
+      if (opts.aiCite) v = v.replace(/\[\d+\]|【\d+】|\[\^\d+\]/g, '');
+      if (opts.punct) v = v.replace(/([\u4e00-\u9fa5]),/g, '$1，').replace(/([\u4e00-\u9fa5])\./g, '$1。').replace(/([\u4e00-\u9fa5]):/g, '$1：').replace(/([\u4e00-\u9fa5]);/g, '$1；');
+      if (opts.spaces) v = v.replace(/([\u4e00-\u9fa5])([A-Za-z0-9])/g, '$1 $2').replace(/([A-Za-z0-9])([\u4e00-\u9fa5])/g, '$1 $2');
+      tn.nodeValue = v;
+    });
+    if (opts.mergeBreaks) temp.querySelectorAll('p').forEach((p) => { if (p.innerHTML.includes('<br>')) p.innerHTML = p.innerHTML.replace(/<br\s*\/?>/gi, ''); });
+    return temp.innerHTML;
+  }
+  const openCleanModal = () => { pendingCleanHtml = null; if (cleanPreviewBox) cleanPreviewBox.style.display = 'none'; if (cleanPreviewMeta) cleanPreviewMeta.textContent = '点击「预览清理效果」查看变更，确认后再应用（支持撤销）。'; cleanModal?.classList.remove('hidden'); };
+  const closeCleanModal = () => cleanModal?.classList.add('hidden');
+  document.getElementById('btnOpenClean')?.addEventListener('click', openCleanModal);
+  document.getElementById('btnFormatCleanBar')?.addEventListener('click', openCleanModal);
+  document.getElementById('cleanClose')?.addEventListener('click', closeCleanModal);
+  document.getElementById('cleanCancel')?.addEventListener('click', closeCleanModal);
+  document.getElementById('cleanBackdrop')?.addEventListener('click', closeCleanModal);
+  document.getElementById('cleanPreviewBtn')?.addEventListener('click', () => {
+    pendingCleanHtml = runCleanupEngine();
+    const beforeWords = (C.editor.innerText || '').replace(/\s+/g, '').length;
+    const tmp = document.createElement('div'); tmp.innerHTML = pendingCleanHtml;
+    const afterWords = (tmp.innerText || '').replace(/\s+/g, '').length;
+    if (cleanPreviewMeta) cleanPreviewMeta.innerHTML = '预览结果：清理前 <b>' + beforeWords + '</b> 字 → 清理后 <b>' + afterWords + '</b> 字';
+    if (cleanPreviewBox) { cleanPreviewBox.innerHTML = pendingCleanHtml; cleanPreviewBox.style.display = 'block'; }
+  });
+  document.getElementById('cleanApplyBtn')?.addEventListener('click', () => {
+    const html = pendingCleanHtml !== null ? pendingCleanHtml : runCleanupEngine();
+    C.saveHistorySnapshot('格式清理前'); C.pushUndo(true);
+    C.editor.innerHTML = html; C.applyTypography(); C.syncRasterButton(); C.clearConsistencyBar(); C.saveDraft(true);
+    closeCleanModal(); C.showToast('🧹 已应用格式清理（可按 Ctrl+Z 撤销）');
+  });
+
+  const draftsDrawer = document.getElementById('draftsDrawer');
+  const draftsList = document.getElementById('draftsList');
+  const draftsBadge = document.getElementById('draftsBadge');
+  const draftSearchInput = document.getElementById('draftSearchInput');
+  const folderFilterSelect = document.getElementById('folderFilterSelect');
+  let draftFilter = 'all', activeFolderId = '';
+
+  async function updateDraftsBadge() {
+    if (!window.FolioDB || !draftsBadge) return;
+    try { draftsBadge.textContent = String((await window.FolioDB.getAllArticles()).filter((a) => !a.trashed).length); } catch {}
+  }
+  async function renderFolderOptions() {
+    if (!window.FolioDB || !folderFilterSelect) return;
+    const folders = await window.FolioDB.getAllFolders(), prev = activeFolderId;
+    folderFilterSelect.innerHTML = '<option value="">全部文件夹</option>' + folders.map((f) => '<option value="' + f.id + '">' + f.name + '</option>').join('');
+    folderFilterSelect.value = prev;
+  }
+  async function renderDraftsList() {
+    if (!window.FolioDB || !draftsList) return;
+    await renderFolderOptions();
+    const all = await window.FolioDB.getAllArticles();
+    const q = (draftSearchInput?.value || '').trim().toLowerCase(), cur = C.getActiveArticle();
+    const list = all.filter((a) => {
+      if (draftFilter === 'trash') return !!a.trashed;
+      if (a.trashed) return false;
+      if (draftFilter === 'starred' && !a.starred) return false;
+      if (activeFolderId && a.folderId !== activeFolderId) return false;
+      if (q) { const plain = (a.html || '').replace(/<[^>]+>/g, ' ').toLowerCase(); return (a.title || '').toLowerCase().includes(q) || plain.includes(q); }
+      return true;
+    });
+    if (draftsBadge) draftsBadge.textContent = String(all.filter((a) => !a.trashed).length);
+    draftsList.innerHTML = '';
+    if (!list.length) { draftsList.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:28px;font-size:12px;">暂无符合条件的草稿</p>'; return; }
+    list.forEach((a) => {
+      const plain = (a.html || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+      const words = C.countWordsFromHtml ? C.countWordsFromHtml(a.html) : plain.replace(/\s+/g, '').length; const titleWords = C.countPlainWords ? C.countPlainWords(a.title) : (a.title || '').replace(/\s+/g, '').length;
+      const platTag = (a.state && a.state.platform === 'toutiao') ? '今日头条' : '公众号';
+      const timeStr = new Date(a.updatedAt || Date.now()).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const card = document.createElement('div');
+      card.className = 'draft-card' + (cur && cur.id === a.id ? ' active' : '');
+      card.innerHTML = '<div class="draft-title"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (a.starred ? '⭐ ' : '') + (a.title || '未命名文章').replace(/</g, '&lt;') + '</span><span style="font-size:10px;padding:1px 6px;border-radius:4px;background:#e2e8f0;color:#475569;flex-shrink:0;">' + platTag + '</span></div><div class="draft-snippet">' + (plain || '（空白正文）').slice(0, 48).replace(/</g, '&lt;') + '</div><div class="draft-meta"><span>正文 ' + words + ' 字 · 标题 ' + titleWords + ' 字</span><span>' + timeStr + '</span></div><div class="draft-actions">' + (a.trashed ? '<button data-dact="restore">↩️ 恢复</button><button data-dact="purge" style="color:#dc2626;">彻底删除</button>' : '<button data-dact="star">' + (a.starred ? '取消收藏' : '⭐ 收藏') + '</button><button data-dact="rename">重命名</button><button data-dact="dup">复制</button><button data-dact="trash" style="color:#dc2626;">删除</button>') + '</div>';
+      card.addEventListener('click', async (e) => {
+        const actBtn = e.target.closest('button[data-dact]');
+        if (actBtn) {
+          e.stopPropagation();
+          const act = actBtn.dataset.dact;
+          if (act === 'star') { a.starred = !a.starred; await window.FolioDB.saveArticle(a); renderDraftsList(); }
+          else if (act === 'rename') { const next = prompt('请输入新文章标题：', a.title || ''); if (next !== null && next.trim()) { a.title = next.trim(); await window.FolioDB.saveArticle(a); if (cur && cur.id === a.id) { C.articleTitle.value = a.title; C.syncTitleHeight(); } renderDraftsList(); } }
+          else if (act === 'dup') { await C.persistNow(); const copy = await window.FolioDB.saveArticle({ ...a, id: window.FolioDB.genId('art'), title: (a.title || '未命名文章') + ' (副本)', createdAt: Date.now(), rev: 0 }); C.loadArticleRecord(copy); renderDraftsList(); C.showToast('📋 已复制为新文章'); }
+          else if (act === 'trash') {
+            await C.persistNow(); a.trashed = true; await window.FolioDB.saveArticle(a);
+            if (cur && cur.id === a.id) {
+              const rem = (await window.FolioDB.getAllArticles()).filter((x) => !x.trashed);
+              if (rem.length) C.loadArticleRecord(rem[0]);
+              else { const fresh = await window.FolioDB.saveArticle({ id: window.FolioDB.genId('art'), title: '未命名文章', html: '<p>在这里开始写作...</p>', state: C.createDefaultState(), platformConfigs: { wechat: { rasterIdx: [] }, toutiao: { rasterIdx: [] } }, history: [], folderId: '', starred: false, trashed: false }); C.loadArticleRecord(fresh); }
+            }
+            renderDraftsList(); C.showToast('🗑️ 已移入回收站（可随时恢复）');
+          } else if (act === 'restore') { a.trashed = false; await window.FolioDB.saveArticle(a); renderDraftsList(); C.showToast('↩️ 已从回收站恢复文章'); }
+          else if (act === 'purge') { await window.FolioDB.deleteArticlePermanent(a.id); renderDraftsList(); C.showToast('已彻底删除'); }
+          return;
+        }
+        if (a.trashed) return;
+        await C.persistNow();
+        const fresh = await window.FolioDB.getArticle(a.id);
+        if (fresh) { C.loadArticleRecord(fresh); await window.FolioDB.setMeta('activeArticleId', fresh.id); draftsDrawer?.classList.add('hidden'); C.showToast('已切换至「' + (fresh.title || '未命名文章') + '」'); }
+      });
+      draftsList.appendChild(card);
+    });
+  }
+  document.getElementById('btnDrafts')?.addEventListener('click', () => { draftsDrawer?.classList.remove('hidden'); renderDraftsList(); });
+  document.getElementById('draftsClose')?.addEventListener('click', () => draftsDrawer?.classList.add('hidden'));
+  document.getElementById('draftsBackdrop')?.addEventListener('click', () => draftsDrawer?.classList.add('hidden'));
+  draftSearchInput?.addEventListener('input', renderDraftsList);
+  folderFilterSelect?.addEventListener('change', () => { activeFolderId = folderFilterSelect.value; renderDraftsList(); });
+  document.getElementById('draftFilterTabs')?.addEventListener('click', (e) => { const btn = e.target.closest('.ptab'); if (!btn) return; draftFilter = btn.dataset.filter; document.querySelectorAll('#draftFilterTabs .ptab').forEach((b) => b.classList.toggle('active', b === btn)); renderDraftsList(); });
+  document.getElementById('btnNewFolder')?.addEventListener('click', async () => { const name = prompt('请输入新文件夹名称：'); if (name && name.trim() && window.FolioDB) { await window.FolioDB.saveFolder(name.trim()); renderDraftsList(); C.showToast('📁 已创建文件夹'); } });
+  document.getElementById('btnNewArticle')?.addEventListener('click', async () => {
+    if (!window.FolioDB) return;
+    await C.persistNow();
+    const rec = await window.FolioDB.saveArticle({ id: window.FolioDB.genId('art'), title: '未命名文章', html: '<p>在这里开始写作，或点击左侧组件库插入精美排版...</p>', state: C.createDefaultState(), platformConfigs: { wechat: { rasterIdx: [] }, toutiao: { rasterIdx: [] } }, history: [], folderId: activeFolderId || '', starred: false, trashed: false });
+    await window.FolioDB.setMeta('activeArticleId', rec.id);
+    C.loadArticleRecord(rec); draftsDrawer?.classList.add('hidden'); C.articleTitle.focus(); C.showToast('✨ 已新建文章');
+  });
+  document.getElementById('btnExportBackup')?.addEventListener('click', async () => {
+    if (!window.FolioDB) return;
+    await C.persistNow();
+    const data = await window.FolioDB.exportAllBackup();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'folio-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000); C.showToast('💾 已导出完整草稿备份（共 ' + data.articles.length + ' 篇文章）');
+  });
+  const importBackupInput = document.getElementById('importBackupInput');
+  document.getElementById('btnImportBackup')?.addEventListener('click', () => importBackupInput?.click());
+  importBackupInput?.addEventListener('change', async () => {
+    const file = importBackupInput.files?.[0];
+    if (!file || !window.FolioDB) return;
+    try { const count = await window.FolioDB.importBackup(JSON.parse(await file.text())); renderDraftsList(); C.showToast('✅ 成功导入 ' + count + ' 篇草稿'); }
+    catch (err) { C.showToast('❌ 导入失败：' + err.message); }
+    importBackupInput.value = '';
+  });
+
+
+  const editorialThemeGrid = document.getElementById('editorialThemeGrid');
+  const themeGalleryModal = document.getElementById('themeGalleryModal');
+  const themeGalleryList = document.getElementById('themeGalleryList');
+  const themePreviewPaper = document.getElementById('themePreviewPaper');
+  const themePreviewTitle = document.getElementById('themePreviewTitle');
+  const themePreviewMeta = document.getElementById('themePreviewMeta');
+  const themePreviewContent = document.getElementById('themePreviewContent');
+  const themeGalleryDesc = document.getElementById('themeGalleryDesc');
+  const personalTemplatesList = document.getElementById('personalTemplatesList');
+  const personalTplCount = document.getElementById('personalTplCount');
+  let selectedThemeId = window.FolioThemes?.normalizeThemeId(C.state.themeId) || 'air';
+  let selectedPersonalTpl = null;
+  let themeCompareView = 'after';
+
+  function applyThemeParamsToState(t, customParams = null) {
+    C.state.themeId = t.id;
+    C.state.themeColor = customParams?.themeColor ?? t.color;
+    C.state.fontFamily = customParams?.fontFamily ?? t.fontFamily;
+    C.state.fontSize = customParams?.fontSize ?? t.fontSize;
+    C.state.lineHeight = customParams?.lineHeight ?? t.lineHeight;
+    C.state.letterSpacing = customParams?.letterSpacing ?? t.letterSpacing;
+    C.state.paraSpacing = customParams?.paraSpacing ?? t.paraSpacing;
+    C.state.pagePadding = customParams?.pagePadding ?? t.pagePadding;
+    C.state.headingTop = customParams?.headingTop ?? t.headingTop;
+    C.state.headingBottom = customParams?.headingBottom ?? t.headingBottom;
+    C.state.cardPadding = customParams?.cardPadding ?? t.cardPadding;
+    C.state.cardRadius = customParams?.cardRadius ?? t.cardRadius;
+    C.state.imgRadius = customParams?.imgRadius ?? t.imgRadius;
+    C.state.imgWidth = customParams?.imgWidth ?? t.imgWidth;
+    C.state.dividerThickness = customParams?.dividerThickness ?? t.dividerThickness;
+    C.state.bodyColor = customParams?.bodyColor ?? t.bodyColor;
+    C.state.titleColor = customParams?.titleColor ?? t.titleColor;
+    C.state.indent = customParams?.indent ?? !!t.indent;
+    C.state.justify = customParams?.justify ?? !!t.justify;
+  }
+
+  function renderEditorialThemeGrid() {
+    if (!window.FolioThemes || !editorialThemeGrid) return;
+    const curId = window.FolioThemes.normalizeThemeId(C.state.themeId);
+    const defId = window.FolioThemes.getDefaultThemeId();
+    editorialThemeGrid.innerHTML = '';
+    window.FolioThemes.LIST.forEach((t) => {
+      const card = document.createElement('div');
+      card.className = 'ed-theme-card' + (curId === t.id ? ' active' : '');
+      card.innerHTML = '<div class="ed-theme-thumb">' + t.thumbPreview + '</div><div class="ed-theme-name"><span>' + t.code + ' ' + t.name + (defId === t.id ? ' <span class="default-tag">默认</span>' : '') + '</span><span style="width:9px;height:9px;border-radius:50%;background:' + t.color + ';display:inline-block;"></span></div>';
+      card.addEventListener('click', () => openThemeGallery(t.id));
+      editorialThemeGrid.appendChild(card);
+    });
+  }
+
+  function renderPersonalTemplates() {
+    if (!window.FolioThemes || !personalTemplatesList) return;
+    const list = window.FolioThemes.loadPersonalTemplates();
+    if (personalTplCount) personalTplCount.textContent = String(list.length);
+    personalTemplatesList.innerHTML = '';
+    if (!list.length) {
+      personalTemplatesList.innerHTML = '<div style="font-size:11px;color:var(--muted);padding:4px 2px;">暂无个人模板。微调主题参数后可点上方保存（仅保存样式，不含文章内容）。</div>';
+      return;
+    }
+    list.forEach((tpl) => {
+      const baseTheme = window.FolioThemes.getThemeById(tpl.params?.themeId);
+      const row = document.createElement('div');
+      row.className = 'ptpl-row';
+      row.innerHTML = '<span class="ptpl-name"><span style="width:8px;height:8px;border-radius:50%;background:' + (tpl.params?.themeColor || baseTheme.color) + ';flex-shrink:0;"></span>' + tpl.name.replace(/</g, '&lt;') + '</span><span class="ptpl-acts"><button data-ptact="rename">改名</button><button data-ptact="dup">复制</button><button data-ptact="del" style="color:#dc2626;">删</button></span>';
+      row.addEventListener('click', (e) => {
+        const actBtn = e.target.closest('button[data-ptact]');
+        if (actBtn) {
+          e.stopPropagation();
+          const act = actBtn.dataset.ptact;
+          if (act === 'rename') { const next = prompt('请输入模板新名称：', tpl.name); if (next && next.trim()) { window.FolioThemes.renamePersonalTemplate(tpl.id, next.trim()); renderPersonalTemplates(); } }
+          else if (act === 'dup') { window.FolioThemes.duplicatePersonalTemplate(tpl.id); renderPersonalTemplates(); C.showToast('已复制个人模板'); }
+          else if (act === 'del') { window.FolioThemes.deletePersonalTemplate(tpl.id); renderPersonalTemplates(); C.showToast('已删除个人模板'); }
+          return;
+        }
+        C.saveHistorySnapshot('应用个人模板「' + tpl.name + '」前');
+        C.pushUndo(true);
+        applyThemeParamsToState(baseTheme, tpl.params);
+        C.applyThemeColor(C.state.themeColor);
+        syncTypoInputsFromState();
+        C.applyTypography();
+        C.syncRasterButton();
+        C.saveDraft(true);
+        renderEditorialThemeGrid();
+        C.showToast('已应用个人模板「' + tpl.name + '」（可按 Ctrl+Z 撤销）');
+      });
+      personalTemplatesList.appendChild(row);
+    });
+  }
+
+  document.getElementById('btnSavePersonalTpl')?.addEventListener('click', () => {
+    if (!window.FolioThemes) return;
+    const t = window.FolioThemes.getThemeById(C.state.themeId);
+    const name = prompt('请输入个人模板名称（仅保存排版配置，不保存文章内容）：', t.name + ' · 自定义');
+    if (!name || !name.trim()) return;
+    window.FolioThemes.createPersonalTemplate(name.trim(), C.state);
+      renderPersonalTemplates();
+    C.showToast('已保存个人模板「' + name.trim() + '」');
+  });
+
+  document.getElementById('btnExportPersonalTpl')?.addEventListener('click', () => {
+    if (!window.FolioThemes) return;
+    const list = window.FolioThemes.loadPersonalTemplates();
+    if (!list.length) { C.showToast('暂无可导出的个人模板'); return; }
+    const blob = new Blob([JSON.stringify({ version: 'folio-templates-v1', templates: list }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'folio-personal-templates-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    C.showToast('已导出 ' + list.length + ' 个个人模板 JSON');
+  });
+
+  const importPersonalTplInput = document.getElementById('importPersonalTplInput');
+  document.getElementById('btnImportPersonalTpl')?.addEventListener('click', () => importPersonalTplInput?.click());
+  importPersonalTplInput?.addEventListener('change', async () => {
+    const file = importPersonalTplInput.files?.[0];
+    if (!file || !window.FolioThemes) return;
+    try { const count = window.FolioThemes.importPersonalTemplatesJson(JSON.parse(await file.text())); renderPersonalTemplates(); C.showToast('已成功导入 ' + count + ' 个个人模板'); }
+    catch (err) { C.showToast('导入失败：' + err.message); }
+    importPersonalTplInput.value = '';
+  });
+
+  document.getElementById('btnResetThemeDefaults')?.addEventListener('click', () => {
+    if (!window.FolioThemes) return;
+    const t = window.FolioThemes.getThemeById(C.state.themeId);
+    C.pushUndo(true);
+    applyThemeParamsToState(t);
+    C.applyThemeColor(t.color);
+    syncTypoInputsFromState();
+    C.applyTypography();
+    C.saveDraft(true);
+    C.showToast('已恢复「' + t.name + '」主题默认参数');
+  });
+
+  function renderThemeGalleryPreview() {
+    if (!window.FolioThemes || !themePreviewContent || !themePreviewPaper) return;
+    const t = window.FolioThemes.getThemeById(selectedThemeId);
+    if (themeGalleryDesc) themeGalleryDesc.textContent = selectedPersonalTpl ? ('个人模板「' + selectedPersonalTpl.name + '」（基于 ' + t.code + ' ' + t.name + '）') : (t.code + ' ' + t.name + ' (' + t.en + ') · ' + t.tag + '：' + t.desc);
+    if (themePreviewMeta) themePreviewMeta.textContent = new Date().toLocaleDateString('zh-CN');
+    if (themePreviewTitle) themePreviewTitle.textContent = C.articleTitle.value || '未命名文章';
+    themePreviewContent.innerHTML = C.editor.innerHTML;
+    themePreviewContent.querySelectorAll('[data-mp-raster]').forEach((el) => el.removeAttribute('data-mp-raster'));
+    themePreviewPaper.classList.toggle('has-inline-h1', !!themePreviewContent.querySelector(':scope > h1, :scope > .kicker'));
+    if (themeCompareView === 'after') window.FolioThemes.applyThemeClasses(themePreviewPaper, t.id, selectedPersonalTpl ? selectedPersonalTpl.params : null);
+    else window.FolioThemes.applyThemeClasses(themePreviewPaper, C.state.themeId, C.state);
+  }
+
+  function openThemeGallery(initialId) {
+    if (!window.FolioThemes || !themeGalleryModal) return;
+    selectedThemeId = window.FolioThemes.normalizeThemeId(initialId || C.state.themeId);
+    selectedPersonalTpl = null;
+    themeCompareView = 'after';
+    document.querySelectorAll('#themeCompareSwitch .zbtn').forEach((b) => b.classList.toggle('active', b.dataset.tview === 'after'));
+    if (themeGalleryList) {
+      themeGalleryList.innerHTML = '';
+      const defId = window.FolioThemes.getDefaultThemeId();
+      const head1 = document.createElement('div'); head1.className = 'tg-section-label'; head1.textContent = '官方设计主题 (4 套)'; themeGalleryList.appendChild(head1);
+      window.FolioThemes.LIST.forEach((t) => {
+        const item = document.createElement('div');
+        item.className = 'tg-item' + (t.id === selectedThemeId ? ' active' : '');
+        item.innerHTML = '<div class="tg-item-title"><span style="width:10px;height:10px;border-radius:50%;background:' + t.color + ';display:inline-block;"></span><span>' + t.code + ' ' + t.name + ' (' + t.en + ')</span>' + (defId === t.id ? '<span class="default-tag" style="margin-left:auto;">默认</span>' : '') + '</div><div class="tg-item-tag">' + t.tag + '</div>';
+        item.addEventListener('click', () => { selectedThemeId = t.id; selectedPersonalTpl = null; themeGalleryList.querySelectorAll('.tg-item').forEach((n) => n.classList.toggle('active', n === item)); renderThemeGalleryPreview(); });
+        themeGalleryList.appendChild(item);
+      });
+      const ptpls = window.FolioThemes.loadPersonalTemplates();
+      if (ptpls.length) {
+        const head2 = document.createElement('div'); head2.className = 'tg-section-label'; head2.style.marginTop = '8px'; head2.textContent = '个人模板 (' + ptpls.length + ')'; themeGalleryList.appendChild(head2);
+        ptpls.forEach((pt) => {
+          const bt = window.FolioThemes.getThemeById(pt.params?.themeId);
+          const item = document.createElement('div'); item.className = 'tg-item';
+          item.innerHTML = '<div class="tg-item-title"><span style="width:10px;height:10px;border-radius:50%;background:' + (pt.params?.themeColor || bt.color) + ';display:inline-block;"></span><span>' + pt.name.replace(/</g, '&lt;') + '</span></div><div class="tg-item-tag">基于 ' + bt.code + ' ' + bt.name + '</div>';
+          item.addEventListener('click', () => { selectedThemeId = bt.id; selectedPersonalTpl = pt; themeGalleryList.querySelectorAll('.tg-item').forEach((n) => n.classList.toggle('active', n === item)); renderThemeGalleryPreview(); });
+          themeGalleryList.appendChild(item);
+        });
+      }
+    }
+    renderThemeGalleryPreview();
+    themeGalleryModal.classList.remove('hidden');
+  }
+
+  document.getElementById('btnOpenThemeGallery')?.addEventListener('click', () => openThemeGallery());
+  const closeThemeGallery = () => themeGalleryModal?.classList.add('hidden');
+  document.getElementById('themeGalleryClose')?.addEventListener('click', closeThemeGallery);
+  document.getElementById('themeGalleryCancel')?.addEventListener('click', closeThemeGallery);
+  document.getElementById('themeGalleryBackdrop')?.addEventListener('click', closeThemeGallery);
+  document.getElementById('themeCompareSwitch')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.zbtn'); if (!btn) return;
+    themeCompareView = btn.dataset.tview;
+    document.querySelectorAll('#themeCompareSwitch .zbtn').forEach((b) => b.classList.toggle('active', b === btn));
+    renderThemeGalleryPreview();
+  });
+  document.getElementById('themeGallerySetDefault')?.addEventListener('click', () => {
+    if (!window.FolioThemes) return;
+    const t = window.FolioThemes.getThemeById(selectedThemeId);
+    window.FolioThemes.setDefaultThemeId(t.id);
+    renderEditorialThemeGrid();
+    openThemeGallery(t.id);
+    C.showToast('已将「' + t.code + ' ' + t.name + '」设为新建文章默认主题');
+  });
+  document.getElementById('themeGalleryApply')?.addEventListener('click', () => {
+    if (!window.FolioThemes) return;
+    const t = window.FolioThemes.getThemeById(selectedThemeId);
+    const label = selectedPersonalTpl ? ('个人模板「' + selectedPersonalTpl.name + '」') : ('「' + t.code + ' ' + t.name + '」');
+    C.saveHistorySnapshot('切换主题' + label + '前');
+    C.pushUndo(true);
+    applyThemeParamsToState(t, selectedPersonalTpl ? selectedPersonalTpl.params : null);
+    C.applyThemeColor(C.state.themeColor);
+    syncTypoInputsFromState();
+    C.applyTypography();
+    C.syncRasterButton();
+    C.saveDraft(true);
+    renderEditorialThemeGrid();
+    closeThemeGallery();
+    C.showToast('已应用' + label + '（未修改原文，可按 Ctrl+Z 撤销）');
+  });
+
+  const purePhoneModal = document.getElementById('purePhoneModal');
+  const purePhoneShell = document.getElementById('purePhoneShell');
+  const purePhonePaper = document.getElementById('purePhonePaper');
+  const purePhoneLabel = document.getElementById('purePhoneLabel');
+  const purePhoneTitle = document.getElementById('purePhoneTitle');
+  const purePhoneDate = document.getElementById('purePhoneDate');
+  const purePhoneBody = document.getElementById('purePhoneBody');
+  function openPurePhonePreview() {
+    if (!purePhoneModal) return;
+    if (purePhoneDate) purePhoneDate.textContent = new Date().toLocaleDateString('zh-CN');
+    if (purePhoneTitle) purePhoneTitle.textContent = C.articleTitle.value || '未命名文章';
+    if (purePhoneBody) {
+      purePhoneBody.innerHTML = C.editor.innerHTML;
+      purePhoneBody.querySelectorAll('[data-mp-raster]').forEach((el) => el.removeAttribute('data-mp-raster'));
+    }
+    if (window.FolioThemes && purePhonePaper) {
+      window.FolioThemes.applyThemeClasses(purePhonePaper, C.state.themeId, C.state);
+      purePhonePaper.classList.toggle('has-inline-h1', !!purePhoneBody?.querySelector(':scope > h1, :scope > .kicker'));
+    }
+    purePhoneModal.classList.remove('hidden');
+  }
+  document.getElementById('btnPurePhonePreview')?.addEventListener('click', openPurePhonePreview);
+  document.getElementById('purePhoneClose')?.addEventListener('click', () => purePhoneModal?.classList.add('hidden'));
+  document.getElementById('purePhoneBackdrop')?.addEventListener('click', () => purePhoneModal?.classList.add('hidden'));
+  document.getElementById('phoneWidthSwitch')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.zbtn'); if (!btn || !purePhoneShell) return;
+    const w = btn.dataset.pw;
+    document.querySelectorAll('#phoneWidthSwitch .zbtn').forEach((b) => b.classList.toggle('active', b === btn));
+    purePhoneShell.style.width = w + 'px';
+    if (purePhoneLabel) purePhoneLabel.textContent = w + 'px 真机阅读宽度';
+  });
+
+  const toggleMarksText = document.getElementById('toggleMarksText');
+  document.getElementById('btnToggleMarks')?.addEventListener('click', () => {
+    const hidden = document.body.classList.toggle('hide-edit-marks');
+    if (toggleMarksText) toggleMarksText.textContent = hidden ? '显示编辑标记' : '隐藏编辑标记';
+    C.showToast(hidden ? '已隐藏编辑辅助标记（转图配置保持有效）' : '已显示编辑辅助标记');
+  });
+
+  renderEditorialThemeGrid();
+  renderPersonalTemplates();
+
+  const aiImgModal = document.getElementById('aiImgModal');
+  const aiImgStatus = document.getElementById('aiImgStatus');
+  const aiImgList = document.getElementById('aiImgList');
+  const aiImgCount = document.getElementById('aiImgCount');
+  const aiImgRatio = document.getElementById('aiImgRatio');
+  const aiImgStyle = document.getElementById('aiImgStyle');
+  const aiImgWithCaption = document.getElementById('aiImgWithCaption');
+  const btnAnalyzeImgPlan = document.getElementById('btnAnalyzeImgPlan');
+  let aiImgSuggestions = [];
+  function setAiImgStatus(msg, isErr = false) {
+    if (!aiImgStatus) return;
+    if (!msg) { aiImgStatus.classList.add('hidden'); aiImgStatus.textContent = ''; return; }
+    aiImgStatus.textContent = msg;
+    aiImgStatus.className = 'ai-status' + (isErr ? ' error' : '');
+  }
+  function openAiImgModal() {
+    if (!aiImgModal) return;
+    setAiImgStatus('');
+    const orK = document.getElementById('orImgApiKey'), orM = document.getElementById('orImgModel'), ip = document.getElementById('imgProviderSelect');
+    if (orK) orK.value = localStorage.getItem('folio_openrouter_key') || '';
+    const savedOrImg = localStorage.getItem('folio_openrouter_img_model') || ''; if (orM && savedOrImg && !savedOrImg.startsWith('google/') && !savedOrImg.startsWith('openai/')) orM.value = savedOrImg;
+    if (ip && localStorage.getItem('folio_img_provider')) ip.value = localStorage.getItem('folio_img_provider');
+    if (typeof syncImgProviderFields === 'function') syncImgProviderFields();
+    const tt = document.getElementById('typoCoverTheme'), tTitle = document.getElementById('typoCoverTitle');
+    if (tt) tt.value = window.FolioThemes?.normalizeThemeId?.(C.state.themeId) || 'air';
+    if (tTitle && !tTitle.dataset.userEdited) tTitle.value = (C.articleTitle.value || '').trim() || '在这里输入封面主标题';
+    if (typeof renderTypoCoverPreviews === 'function') renderTypoCoverPreviews();
+    aiImgModal.classList.remove('hidden');
+  }
+  const closeAiImgModal = () => aiImgModal?.classList.add('hidden');
+  document.getElementById('btnAiImageBar')?.addEventListener('click', openAiImgModal);
+  document.getElementById('btnAiImageMenu')?.addEventListener('click', openAiImgModal);
+  document.getElementById('aiImgClose')?.addEventListener('click', closeAiImgModal);
+  document.getElementById('aiImgDoneBtn')?.addEventListener('click', closeAiImgModal);
+  document.getElementById('aiImgBackdrop')?.addEventListener('click', closeAiImgModal);
+  function renderAiImgCards() {
+    if (!aiImgList) return;
+    if (!aiImgSuggestions.length) {
+      aiImgList.innerHTML = '<div class="ai-img-empty">点击右上角「分析文章并推荐配图」，AI 会通读当前文章并推荐最合适的配图位置、画面描述与免费高清配图（绝不未经确认擅自插入）。</div>';
+      return;
+    }
+    aiImgList.innerHTML = '';
+    aiImgSuggestions.forEach((item, idx) => {
+      const card = document.createElement('div'); card.className = 'ai-img-card';
+      card.innerHTML = '<div class="ai-img-card-head"><span>配图建议 #' + (idx + 1) + ' · <span style="color:var(--theme);">' + (item.placementLabel || ('第 ' + (item.afterIndex + 1) + ' 块后')).replace(/</g, '&lt;') + '</span></span><button type="button" class="btn" style="padding:2px 8px;font-size:11px;" data-igact="ignore">忽略</button></div>'
+        + '<div class="ai-img-reason">推荐理由：' + (item.reason || '增强视觉呼吸感与场景代入').replace(/</g, '&lt;') + '</div>'
+        + '<div class="ai-img-fields"><div><div style="font-size:11px;color:var(--muted);margin-bottom:3px;">画面描述（可自由修改）</div><input type="text" class="ai-img-input" data-igfield="promptZh" value="' + (item.promptZh || '').replace(/"/g, '&quot;') + '" /></div><div><div style="font-size:11px;color:var(--muted);margin-bottom:3px;">图片说明（figcaption）</div><input type="text" class="ai-img-input" data-igfield="caption" value="' + (item.caption || '').replace(/"/g, '&quot;') + '" /></div></div>'
+        + '<div class="ai-img-preview-box">' + (item.generating ? '<span style="font-size:12px;color:var(--muted);padding:24px;">⏳ 正在使用 ' + ((document.getElementById('imgProviderSelect')?.value === 'openrouter') ? (document.getElementById('orImgModel')?.selectedOptions?.[0]?.text || 'OpenRouter') : (document.getElementById('builtinImgModel')?.selectedOptions?.[0]?.text?.split('（')[0] || 'Leonardo Lucid Origin')) + ' 生成高清配图，约需 5~10 秒...</span>' : (item.dataUrl ? '<img src="' + item.dataUrl + '" alt="' + (item.caption || 'AI 配图').replace(/"/g, '&quot;') + '" />' : '<span style="font-size:12px;color:var(--muted);padding:20px;">点击下方「AI 生成配图」或「上传本地图」预览效果</span>')) + '</div>'
+        + '<div class="ai-img-card-acts"><button type="button" class="btn primary" data-igact="gen" ' + (item.generating ? 'disabled' : '') + '>' + (item.dataUrl ? '↻ 重新生成' : '✨ AI 生成配图') + '</button><button type="button" class="btn" data-igact="upload">上传本地图</button><input type="file" accept="image/*" style="display:none" data-igfile="1" />' + (item.dataUrl ? '<a class="btn" href="' + item.dataUrl + '" download="folio-ai-image-' + (idx + 1) + '.jpg" style="text-decoration:none;">下载原图</a>' : '') + '<button type="button" class="btn" style="margin-left:auto;' + (item.inserted ? 'color:#059669;border-color:#10b981;' : '') + '" data-igact="insert" ' + (!item.dataUrl || item.inserted ? 'disabled' : '') + '>' + (item.inserted ? '✅ 已插入文章' : '确认插入文章') + '</button></div>';
+      const zhInput = card.querySelector('input[data-igfield="promptZh"]');
+      const capInput = card.querySelector('input[data-igfield="caption"]');
+      zhInput?.addEventListener('input', () => { item.promptZh = zhInput.value; item.promptDirty = true; });
+      capInput?.addEventListener('input', () => { item.caption = capInput.value; });
+      card.querySelector('button[data-igact="ignore"]')?.addEventListener('click', () => { aiImgSuggestions.splice(idx, 1); renderAiImgCards(); });
+      const fileInput = card.querySelector('input[data-igfile="1"]');
+      card.querySelector('button[data-igact="upload"]')?.addEventListener('click', () => fileInput?.click());
+      fileInput?.addEventListener('change', () => { const f = fileInput.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { item.dataUrl = r.result; item.inserted = false; renderAiImgCards(); }; r.readAsDataURL(f); });
+      card.querySelector('button[data-igact="gen"]')?.addEventListener('click', async () => {
+        item.generating = true; item.inserted = false; renderAiImgCards();
+        setAiImgStatus('正在生成第 ' + (idx + 1) + ' 张配图...');
+        try {
+          const promptToUse = (item.promptDirty || !item.promptEn) ? item.promptZh : item.promptEn;
+          item.dataUrl = await generateImageViaProvider({ prompt: promptToUse, ratio: aiImgRatio?.value || '16:9', title: C.articleTitle.value || '' });
+          setAiImgStatus('✅ 第 ' + (idx + 1) + ' 张配图生成完成，请预览满意后点击「确认插入文章」。');
+        } catch (err) { setAiImgStatus('第 ' + (idx + 1) + ' 张配图生成失败：' + err.message, true); }
+        finally { item.generating = false; renderAiImgCards(); }
+      });
+      card.querySelector('button[data-igact="insert"]')?.addEventListener('click', () => {
+        if (!item.dataUrl) return;
+        C.saveHistorySnapshot('插入 AI 配图前'); C.pushUndo(true);
+        const fig = document.createElement('figure');
+        const img = document.createElement('img');
+        img.src = item.dataUrl; img.alt = (item.caption || item.promptZh || 'AI 配图').slice(0, 60);
+        fig.appendChild(img);
+        if (aiImgWithCaption?.checked && (item.caption || '').trim()) { const cap = document.createElement('figcaption'); cap.textContent = item.caption.trim(); fig.appendChild(cap); }
+        const children = Array.from(C.editor.children);
+        const targetNode = children[Math.min(Math.max(0, Number(item.afterIndex) || 0), Math.max(0, children.length - 1))];
+        if (targetNode && targetNode.parentNode === C.editor) targetNode.insertAdjacentElement('afterend', fig);
+        else C.editor.appendChild(fig);
+        item.inserted = true; C.applyTypography(); C.saveDraft(true); renderAiImgCards();
+        C.showToast('✅ 已将配图插入对应章节（可按 Ctrl+Z 撤销）');
+      });
+      aiImgList.appendChild(card);
+    });
+  }
+  btnAnalyzeImgPlan?.addEventListener('click', async () => {
+    const blocks = Array.from(C.editor.children).map((el, idx) => ({ idx, text: (el.innerText || '').replace(/\s+/g, ' ').trim() })).filter((b) => b.text.length >= 6);
+    if (!blocks.length) { setAiImgStatus('当前文章正文为空，请先输入或粘贴文章内容。', true); return; }
+    const themeObj = window.FolioThemes?.getThemeById?.(C.state.themeId);
+    const themeName = themeObj ? (themeObj.name + ' (' + themeObj.en + ')') : '极简留白';
+    const chosenStyle = aiImgStyle?.value === 'auto' ? ('匹配「' + themeName + '」杂志编辑部美学，克制高级、无杂乱装饰') : aiImgStyle.value;
+    btnAnalyzeImgPlan.disabled = true;
+    setAiImgStatus('正在通读文章并规划最佳配图位置与画面描述...');
+    try {
+      const resp = await fetch('/api/image-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: C.articleTitle.value || '', paragraphs: blocks, count: Number(aiImgCount?.value || 2), style: chosenStyle, ratio: aiImgRatio?.value || '16:9', themeName }) });
+      const data = await resp.json();
+      if (!resp.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || ('HTTP ' + resp.status));
+      aiImgSuggestions = data.suggestions.map((s) => ({ ...s, dataUrl: '', generating: false, inserted: false }));
+      renderAiImgCards();
+      setAiImgStatus('✅ 已推荐 ' + aiImgSuggestions.length + ' 处配图位置，请点击「AI 生成配图」预览后决定是否插入。');
+    } catch (err) { setAiImgStatus('分析失败：' + err.message, true); }
+    finally { btnAnalyzeImgPlan.disabled = false; }
+  });
+
+
+  const aiImgInlinePane = document.getElementById('aiImgInlinePane');
+  const aiImgCoverPane = document.getElementById('aiImgCoverPane');
+  document.getElementById('aiImgModeTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.ptab'); if (!btn) return;
+    const tab = btn.dataset.imgtab;
+    document.querySelectorAll('#aiImgModeTabs .ptab').forEach((b) => b.classList.toggle('active', b === btn));
+    aiImgInlinePane?.classList.toggle('hidden', tab !== 'inline');
+    aiImgCoverPane?.classList.toggle('hidden', tab === 'inline');
+    document.getElementById('coverAiBox')?.classList.toggle('hidden', tab !== 'cover-ai');
+    document.getElementById('coverTypoBox')?.classList.toggle('hidden', tab !== 'cover-typo');
+    document.getElementById('orImgEngineDetails')?.parentElement?.classList.toggle('hidden', tab === 'cover-typo');
+    if (tab === 'cover-typo' && typeof renderTypoCoverPreviews === 'function') renderTypoCoverPreviews();
+  });
+  const aiCoverStyle = document.getElementById('aiCoverStyle');
+  const aiCoverTitleOverlay = document.getElementById('aiCoverTitleOverlay');
+  const aiCoverPromptInput = document.getElementById('aiCoverPromptInput');
+  const aiCoverStatus = document.getElementById('aiCoverStatus');
+  const aiCoverPreviewWrap = document.getElementById('aiCoverPreviewWrap');
+  const btnGenCover = document.getElementById('btnGenCover');
+  let lastCoverRawDataUrl = '';
+  function setAiCoverStatus(msg, isErr = false) {
+    if (!aiCoverStatus) return;
+    if (!msg) { aiCoverStatus.classList.add('hidden'); aiCoverStatus.textContent = ''; return; }
+    aiCoverStatus.textContent = msg; aiCoverStatus.className = 'ai-status' + (isErr ? ' error' : '');
+  }
+  async function cropCoverToCanvas(srcUrl, outW, outH, titleText = '') {
+    const img = new Image();
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = srcUrl; });
+    const canvas = document.createElement('canvas'); canvas.width = outW; canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    const srcRatio = img.naturalWidth / img.naturalHeight, dstRatio = outW / outH;
+    let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+    if (srcRatio > dstRatio) { sw = img.naturalHeight * dstRatio; sx = (img.naturalWidth - sw) / 2; }
+    else { sh = img.naturalWidth / dstRatio; sy = (img.naturalHeight - sh) / 2; }
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+    if (titleText && outW > outH) {
+      const grad = ctx.createLinearGradient(0, outH * 0.48, 0, outH);
+      grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(0,0,0,0.72)');
+      ctx.fillStyle = grad; ctx.fillRect(0, outH * 0.48, outW, outH * 0.52);
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 32px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      const maxW = outW - 72; let line = titleText.trim();
+      while (line.length > 6 && ctx.measureText(line).width > maxW) line = line.slice(0, -1);
+      if (line.length < titleText.trim().length) line += '…';
+      ctx.fillText(line, 36, outH - 28);
+    }
+    return canvas.toDataURL('image/jpeg', 0.92);
+  }
+  async function renderCoverPreviews() {
+    if (!lastCoverRawDataUrl || !aiCoverPreviewWrap) return;
+    const titleStr = aiCoverTitleOverlay?.checked ? (C.articleTitle.value || '').trim() : '';
+    const wideUrl = await cropCoverToCanvas(lastCoverRawDataUrl, 900, 383, titleStr);
+    const sqUrl = await cropCoverToCanvas(lastCoverRawDataUrl, 500, 500, '');
+    const safeFile = (C.articleTitle.value || 'folio-cover').replace(/[\\/:*?"<>|]/g, '').slice(0, 24) || 'folio-cover';
+    aiCoverPreviewWrap.innerHTML = '<div class="ai-cover-card"><div class="ai-cover-card-title"><span>公众号头图封面 (2.35:1 · 900×383px)</span><a class="btn primary" style="padding:3px 10px;font-size:11.5px;text-decoration:none;" href="' + wideUrl + '" download="' + safeFile + '-封面900x383.jpg">下载头图封面</a></div><img src="' + wideUrl + '" alt="公众号头图封面 900x383" /></div><div class="ai-cover-card"><div class="ai-cover-card-title"><span>朋友圈/分享方图 (1:1)</span><a class="btn" style="padding:3px 8px;font-size:11px;text-decoration:none;" href="' + sqUrl + '" download="' + safeFile + '-方图1x1.jpg">下载方图</a></div><img src="' + sqUrl + '" alt="朋友圈方图预览" /></div>';
+  }
+  aiCoverTitleOverlay?.addEventListener('change', () => { if (lastCoverRawDataUrl) renderCoverPreviews(); });
+  btnGenCover?.addEventListener('click', async () => {
+    const title = (C.articleTitle.value || '').trim();
+    const snippet = (C.editor.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+    if (!title && !snippet) { setAiCoverStatus('当前文章为空，请先输入标题或正文内容。', true); return; }
+    const themeObj = window.FolioThemes?.getThemeById?.(C.state.themeId);
+    const themeName = themeObj ? (themeObj.name + ' (' + themeObj.en + ')') : '极简留白';
+    const chosenStyle = aiCoverStyle?.value === 'auto' ? ('匹配「' + themeName + '」杂志封面美学，主体居中、构图克制高级、无任何文字') : aiCoverStyle.value;
+    btnGenCover.disabled = true;
+    try {
+      let promptEn = '';
+      const manualPrompt = (aiCoverPromptInput?.value || '').trim();
+      if (manualPrompt) { setAiCoverStatus('正在按你的画面描述生成公众号封面（约 5~10 秒）...'); promptEn = manualPrompt; }
+      else {
+        setAiCoverStatus('正在根据文章标题与正文构思封面画面...');
+        const pResp = await fetch('/api/cover-prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, snippet, style: chosenStyle, themeName }) });
+        const pData = await pResp.json();
+        if (!pResp.ok || !pData.promptEn) throw new Error(pData.error || ('HTTP ' + pResp.status));
+        if (aiCoverPromptInput && pData.promptZh) aiCoverPromptInput.value = pData.promptZh;
+        promptEn = pData.promptEn;
+        setAiCoverStatus('画面构思完成，正在使用 ' + ((document.getElementById('imgProviderSelect')?.value === 'openrouter') ? (document.getElementById('orImgModel')?.selectedOptions?.[0]?.text || 'OpenRouter') : (document.getElementById('builtinImgModel')?.selectedOptions?.[0]?.text?.split('（')[0] || 'Leonardo Lucid Origin')) + ' 生成高清封面（约 5~10 秒）...');
+      }
+      lastCoverRawDataUrl = await generateImageViaProvider({ prompt: promptEn, style: chosenStyle, ratio: '2.35:1', title });
+      await renderCoverPreviews();
+      setAiCoverStatus('✅ 公众号封面已生成！已自动裁切为标准 900×383 (2.35:1) 与 1:1 方图，可直接点击下载并拖入公众号后台。');
+    } catch (err) { setAiCoverStatus('封面生成失败：' + err.message, true); }
+    finally { btnGenCover.disabled = false; }
+  });
+
+  const imgProviderSelect = document.getElementById('imgProviderSelect');
+  const orImgApiKey = document.getElementById('orImgApiKey');
+  const orImgModel = document.getElementById('orImgModel');
+  orImgApiKey?.addEventListener('change', () => { try { localStorage.setItem('folio_openrouter_key', orImgApiKey.value.trim()); } catch {} });
+  orImgModel?.addEventListener('change', () => { try { localStorage.setItem('folio_openrouter_img_model', orImgModel.value.trim()); } catch {} });
+  const builtinImgModel = document.getElementById('builtinImgModel');
+  function syncImgProviderFields() {
+    const isOr = (imgProviderSelect?.value || 'builtin') === 'openrouter';
+    document.getElementById('builtinImgModelWrap')?.classList.toggle('hidden', isOr);
+    document.getElementById('orImgKeyWrap')?.classList.toggle('hidden', !isOr);
+    document.getElementById('orImgModelWrap')?.classList.toggle('hidden', !isOr);
+  }
+  if (builtinImgModel && localStorage.getItem('folio_builtin_img_model')) builtinImgModel.value = localStorage.getItem('folio_builtin_img_model');
+  builtinImgModel?.addEventListener('change', () => { try { localStorage.setItem('folio_builtin_img_model', builtinImgModel.value); } catch {} });
+  syncImgProviderFields();
+  imgProviderSelect?.addEventListener('change', () => { try { localStorage.setItem('folio_img_provider', imgProviderSelect.value); } catch {} syncImgProviderFields(); });
+  async function generateImageViaProvider({ prompt, style = '', ratio = '16:9', title = '' }) {
+    const prov = imgProviderSelect?.value || 'builtin';
+    if (prov === 'openrouter') {
+      const key = (orImgApiKey?.value || localStorage.getItem('folio_openrouter_key') || '').trim();
+      const modelId = (orImgModel?.value || 'black-forest-labs/flux.2-pro').trim();
+      if (!key) throw new Error('请先展开下方「生图引擎设置」填写 OpenRouter API Key');
+      localStorage.setItem('folio_openrouter_key', key); localStorage.setItem('folio_openrouter_img_model', modelId);
+      const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, 'HTTP-Referer': location.origin, 'X-Title': 'Folio Editor' },
+        body: JSON.stringify({ model: modelId, modalities: ['image', 'text'], messages: [{ role: 'user', content: 'Generate a clean, high-aesthetic editorial image (aspect ratio ' + ratio + ', NO text/letters/watermark, subject centered). Scene: ' + prompt + '. Style: ' + (style || 'clean modern editorial photography') + '. Context: ' + title }] })
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error((data && data.error && (data.error.message || data.error.metadata?.raw)) || ('OpenRouter HTTP ' + resp.status));
+      const msg = data.choices && data.choices[0] && data.choices[0].message;
+      const imgUrl = msg?.images?.[0]?.image_url?.url || msg?.images?.[0]?.url || '';
+      if (imgUrl) return imgUrl;
+      const contentStr = typeof msg?.content === 'string' ? msg.content : JSON.stringify(msg?.content || '');
+      const m = contentStr.match(/data:image\/[a-zA-Z]+;base64,[A-Za-z0-9+/=]+/);
+      if (m) return m[0];
+      throw new Error('该 OpenRouter 模型未返回图片数据，请确认所选模型支持 image 输出');
+    }
+    const freeModel = document.getElementById('builtinImgModel')?.value || '@cf/leonardo/lucid-origin';
+    const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, style, ratio, title, model: freeModel }) });
+    const data = await resp.json();
+    if (!resp.ok || !data.dataUrl) throw new Error(data.error || ('HTTP ' + resp.status));
+    return data.dataUrl;
+  }
+  const coverTypoBox = document.getElementById('coverTypoBox');
+  const coverAiBox = document.getElementById('coverAiBox');
+  document.getElementById('coverSubmodeBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.zbtn'); if (!btn) return;
+    const mode = btn.dataset.cmode;
+    document.querySelectorAll('#coverSubmodeBar .zbtn').forEach((b) => b.classList.toggle('active', b === btn));
+    coverTypoBox?.classList.toggle('hidden', mode !== 'typo');
+    coverAiBox?.classList.toggle('hidden', mode !== 'ai');
+  });
+  const typoCoverTheme = document.getElementById('typoCoverTheme');
+  const typoCoverKicker = document.getElementById('typoCoverKicker');
+  const typoCoverSub = document.getElementById('typoCoverSub');
+  const typoCoverTitle = document.getElementById('typoCoverTitle');
+  const typoCoverPreviewWrap = document.getElementById('typoCoverPreviewWrap');
+  function wrapCanvasLines(ctx, text, maxW, maxLines = 3) {
+    const manual = String(text || '').split('/').map((s) => s.trim()).filter(Boolean);
+    const lines = [];
+    manual.forEach((seg) => {
+      let cur = '';
+      for (const ch of seg) { if (ctx.measureText(cur + ch).width > maxW && cur) { lines.push(cur); cur = ch; } else cur += ch; }
+      if (cur) lines.push(cur);
+    });
+    if (lines.length > maxLines) { const kept = lines.slice(0, maxLines); kept[maxLines - 1] = kept[maxLines - 1].slice(0, -1) + '…'; return kept; }
+    return lines;
+  }
+  function drawEditorialCover(themeId, title, kicker, sub, outW, outH) {
+    const scale = 2, canvas = document.createElement('canvas');
+    canvas.width = outW * scale; canvas.height = outH * scale;
+    const ctx = canvas.getContext('2d'); ctx.scale(scale, scale);
+    const isSquare = outW === outH;
+    const sans = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif', serif = '"Songti SC","STSong","Noto Serif CJK SC",Georgia,serif', mono = 'Consolas,"Courier New",monospace';
+    const T = { air:{bg:'#f7faf8',frame:'#d4e4de',ink:'#25332f',accent:'#206953',muted:'#687478',font:sans,align:'center'}, ledger:{bg:'#faf8f4',frame:'#cfd8dc',ink:'#192f40',accent:'#87531e',muted:'#5a6b78',font:serif,align:'left'}, signal:{bg:'#131e3d',frame:'#243566',ink:'#ffffff',accent:'#61d7cf',badge:'#244acc',muted:'#94a3b8',font:sans,align:'left'}, atlas:{bg:'#faf3e8',frame:'#dfd5c8',ink:'#302822',accent:'#a23820',muted:'#7c6f64',font:serif,align:'center'} }[themeId] || {bg:'#f7faf8',frame:'#d4e4de',ink:'#25332f',accent:'#206953',muted:'#687478',font:sans,align:'center'};
+    ctx.fillStyle = T.bg; ctx.fillRect(0, 0, outW, outH);
+    const padX = isSquare ? 42 : 64, padY = isSquare ? 42 : 36;
+    if (themeId === 'air') { ctx.strokeStyle = T.frame; ctx.lineWidth = 1.5; ctx.strokeRect(20, 20, outW - 40, outH - 40); ctx.fillStyle = T.accent; ctx.fillRect(outW / 2 - 20, padY + 4, 40, 2.5); }
+    else if (themeId === 'ledger') { ctx.fillStyle = T.ink; ctx.fillRect(padX, padY, outW - padX * 2, 4); ctx.fillRect(padX, padY + 32, outW - padX * 2, 1); ctx.fillRect(padX, outH - padY - 6, outW - padX * 2, 1.5); ctx.fillRect(padX, outH - padY - 2, outW - padX * 2, 0.8); }
+    else if (themeId === 'signal') { ctx.fillStyle = '#3455ff'; ctx.fillRect(0, 0, 10, outH); ctx.fillStyle = 'rgba(97,215,207,0.16)'; for (let gx = outW - 120; gx < outW - 24; gx += 18) for (let gy = 28; gy < 110; gy += 18) { ctx.beginPath(); ctx.arc(gx, gy, 1.6, 0, Math.PI * 2); ctx.fill(); } }
+    else if (themeId === 'atlas') { ctx.strokeStyle = T.frame; ctx.lineWidth = 1.5; ctx.strokeRect(18, 18, outW - 36, outH - 36); ctx.strokeStyle = 'rgba(162,56,32,0.22)'; ctx.lineWidth = 0.8; ctx.strokeRect(25, 25, outW - 50, outH - 50); }
+    if (kicker) {
+      if (themeId === 'signal') { ctx.font = '700 13px ' + mono; const kw = ctx.measureText(kicker).width + 20; ctx.fillStyle = T.badge; ctx.fillRect(padX, padY + 6, kw, 26); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(kicker, padX + 10, padY + 19); }
+      else if (themeId === 'ledger') { ctx.fillStyle = T.accent; ctx.font = '700 13px ' + sans; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(kicker, padX, padY + 18); }
+      else if (themeId === 'atlas') { ctx.fillStyle = T.accent; ctx.font = 'italic 700 15px Georgia,' + serif; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(kicker, outW / 2, padY + 16); }
+      else { ctx.fillStyle = T.accent; ctx.font = '700 12px ' + mono; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(kicker, outW / 2, padY + 24); }
+    }
+    const maxW = outW - padX * 2, baseSize = isSquare ? (title.length > 18 ? 32 : 38) : (title.length > 22 ? 36 : 44);
+    ctx.font = '700 ' + baseSize + 'px ' + T.font;
+    const lines = wrapCanvasLines(ctx, title || '在这里输入封面主标题', maxW, isSquare ? 3 : 2);
+    const lineH = Math.round(baseSize * 1.42), startY = outH / 2 + (themeId === 'ledger' ? 6 : 4) - (lines.length * lineH) / 2 + lineH / 2;
+    ctx.fillStyle = T.ink; ctx.textAlign = T.align; ctx.textBaseline = 'middle';
+    const tx = T.align === 'center' ? outW / 2 : padX;
+    lines.forEach((ln, i) => ctx.fillText(ln, tx, startY + i * lineH));
+    if (themeId === 'atlas') { ctx.fillStyle = T.accent; ctx.fillRect(outW / 2 - 24, startY + (lines.length - 0.5) * lineH + 14, 48, 2); }
+    if (sub) { ctx.fillStyle = T.muted; ctx.font = '500 14px ' + sans; ctx.textAlign = T.align; ctx.textBaseline = 'bottom'; ctx.fillText(sub, tx, outH - padY - (themeId === 'ledger' ? 14 : 6)); }
+    return canvas.toDataURL('image/png');
+  }
+  function renderTypoCoverPreviews() {
+    if (!typoCoverPreviewWrap) return;
+    const tid = typoCoverTheme?.value || 'air', title = (typoCoverTitle?.value || C.articleTitle.value || '版度 Folio 杂志封面').trim();
+    const kicker = (typoCoverKicker?.value || '').trim(), sub = (typoCoverSub?.value || '').trim();
+    const wideUrl = drawEditorialCover(tid, title, kicker, sub, 900, 383), sqUrl = drawEditorialCover(tid, title, kicker, sub, 500, 500);
+    const safeFile = title.replace(/[\\/:*?"<>|]/g, '').slice(0, 24) || 'folio-cover';
+    typoCoverPreviewWrap.innerHTML = '<div class="ai-cover-card"><div class="ai-cover-card-title"><span>公众号头图封面 (2.35:1 · 900×383px · 高清无损)</span><a class="btn primary" style="padding:3px 10px;font-size:11.5px;text-decoration:none;" href="' + wideUrl + '" download="' + safeFile + '-杂志封面900x383.png">下载头图封面</a></div><img src="' + wideUrl + '" alt="公众号杂志文字封面 900x383" /></div><div class="ai-cover-card"><div class="ai-cover-card-title"><span>朋友圈/分享方图 (1:1)</span><a class="btn" style="padding:3px 8px;font-size:11px;text-decoration:none;" href="' + sqUrl + '" download="' + safeFile + '-杂志方图1x1.png">下载方图</a></div><img src="' + sqUrl + '" alt="朋友圈方图预览" /></div>';
+  }
+  typoCoverTheme?.addEventListener('change', renderTypoCoverPreviews);
+  typoCoverKicker?.addEventListener('input', renderTypoCoverPreviews);
+  typoCoverSub?.addEventListener('input', renderTypoCoverPreviews);
+  typoCoverTitle?.addEventListener('input', () => { typoCoverTitle.dataset.userEdited = '1'; renderTypoCoverPreviews(); });
+  window.FolioP1 = { setWorkMode, syncDualPreview, syncTypoInputsFromState, tryConvertSelection, renderDraftsList, updateDraftsBadge, renderEditorialThemeGrid, renderPersonalTemplates, openThemeGallery };
+  syncTypoInputsFromState();
+  updateDraftsBadge();
+})();
