@@ -836,7 +836,7 @@
     setAiImgStatus('');
     const orK = document.getElementById('orImgApiKey'), orM = document.getElementById('orImgModel'), ip = document.getElementById('imgProviderSelect');
     if (orK) orK.value = localStorage.getItem('folio_openrouter_key') || '';
-    const savedOrImg = localStorage.getItem('folio_openrouter_img_model') || ''; if (orM && savedOrImg && !savedOrImg.startsWith('google/') && !savedOrImg.startsWith('openai/')) orM.value = savedOrImg;
+    const savedOrImg = localStorage.getItem('folio_openrouter_img_model') || ''; if (orM && Array.from(orM.options).some(o=>o.value===savedOrImg)) orM.value = savedOrImg;
     if (ip && localStorage.getItem('folio_img_provider')) ip.value = localStorage.getItem('folio_img_provider');
     if (typeof syncImgProviderFields === 'function') syncImgProviderFields();
     const tt = document.getElementById('typoCoverTheme'), tTitle = document.getElementById('typoCoverTitle');
@@ -1047,7 +1047,7 @@
     const isOr=mode==='openrouter';
     const settings=document.getElementById('orImgEngineDetails');
     settings.parentElement.hidden=mode==='sana'||document.getElementById('picRoute').hidden;
-    if(isOr && !orImgApiKey.value)settings.open=true;
+    if(isOr) settings.open=true;
     document.getElementById('routeHint').textContent=mode==='sana'?'免密钥 · 每个 IP 每 45 秒一张。画面描述通过网址发送，请勿填写隐私信息。':isOr?'使用你的 OpenRouter 密钥，可能产生费用。':cloudBlocked()?'Cloudflare 今日额度已用完，可用免费图库或 SANA。':mode==='builtin'?'所有内置模型共享每日额度。':'优先使用 Cloudflare，额度不足时询问是否切换到 SANA。';
     document.getElementById('builtinImgModelWrap')?.classList.toggle('hidden', isOr);
     document.getElementById('orImgKeyWrap')?.classList.toggle('hidden', !isOr);
@@ -1057,31 +1057,93 @@
   builtinImgModel?.addEventListener('change', () => { try { localStorage.setItem('folio_builtin_img_model', builtinImgModel.value); } catch {} });
   syncImgProviderFields();
   imgProviderSelect?.addEventListener('change', () => { try { localStorage.setItem('folio_img_provider', imgProviderSelect.value); } catch {} syncImgProviderFields(); });
+  // Read public model capabilities without sending credentials or article text.
+  const imageApi = 'https://openrouter.ai/api/v1/images';
+  let catalogRequest;
+  const commonRatios = ['1:1', '4:3', '16:9', '21:9'];
+  function getImageCatalog() {
+    if (!catalogRequest) {
+      catalogRequest = fetch(imageApi + '/models', {signal:AbortSignal.timeout(5000)})
+        .then(async res => {
+          if (!res.ok) throw Error();
+          const {data} = await res.json();
+          if (!Array.isArray(data) || !data.length) throw Error();
+          return new Map(data.map(m => [m.id, m.supported_parameters?.aspect_ratio?.values]));
+        }).catch(() => { catalogRequest = null; return null; });
+    }
+    return catalogRequest;
+  }
+  async function routerRatio(model, requested) {
+    const catalog = await getImageCatalog();
+    if (catalog && !catalog.has(model)) throw Error('该模型当前未上架，请在高级设置中更换生图模型。');
+    const ratios = catalog?.get(model) || commonRatios;
+    if (ratios.includes(requested)) return requested;
+    if (requested === '2.35:1') {
+      const wide = ['21:9','20:9','19.5:9','2:1','16:9','3:2','4:3'].find(r => ratios.includes(r));
+      if (wide) return wide;
+    }
+    throw Error('该模型不支持所选比例，请更换比例或模型。');
+  }
+  function routerFailure(status, message) {
+    if (status === 401) return '密钥无效或已失效，请在高级设置中检查 OpenRouter API Key。';
+    if (status === 402) return 'OpenRouter 余额不足或密钥额度已用完，请检查账单或切换免费渠道。';
+    if (status === 403) return '请求被拒绝，请检查模型权限和内容限制。';
+    if (status === 429) return '请求过于频繁，请稍后重试或使用免费图库。';
+    if (status === 408 || status === 504) return '生成超时，请先查看 OpenRouter 用量记录，避免重复付费。';
+    if (status === 404 || /no endpoints|modalities|model not found/i.test(message)) {
+      catalogRequest = null;
+      return '当前模型没有可用的生图服务，请在高级设置中更换模型。';
+    }
+    if (/aspect.ratio|resolution|dimensions/i.test(message)) return '模型不支持该尺寸，请切换比例或模型。';
+    if (status === 400 || status === 422) return '生图参数未被接受，请检查画面描述和图片比例。';
+    if (status >= 500) return '生图服务暂时不可用，请稍后再试。';
+    return '生成失败，请检查模型设置。';
+  }
+  async function routerImage(prompt, style, ratio, title) {
+    const key = orImgApiKey.value.trim();
+    const model = orImgModel.value;
+    if (!key) throw Error('请展开高级设置，填写 OpenRouter API Key。');
+    if (!model) throw Error('请在高级设置中重新选择生图模型。');
+    const aspect = await routerRatio(model, ratio);
+    const body = {
+      model, aspect_ratio:aspect, response_format:'b64_json', n:1,
+      prompt:'Editorial image, centered subject, no lettering or watermark. Scene: ' + prompt +
+        '. Style: ' + (style || 'editorial photography') + '. Context: ' + title
+    };
+    // A timed-out paid POST may have succeeded. Never automatically resubmit.
+    let res, data;
+    try {
+      res = await fetch(imageApi, {
+        method:'POST', signal:AbortSignal.timeout(120000),
+        headers:{'Content-Type':'application/json', Authorization:'Bearer ' + key, 'X-Title':'Folio Editor'},
+        body:JSON.stringify(body)
+      });
+      data = await res.json();
+    } catch (err) {
+      if (err.name === 'TimeoutError' || err.name === 'AbortError') throw Error(routerFailure(408));
+      if (res && !res.ok) throw Error(routerFailure(res.status));
+      throw Error(res ? 'OpenRouter 返回格式异常，请先查看用量记录。' : '无法连接 OpenRouter，请检查网络并确认用量后再试。');
+    }
+    if (!res.ok || data?.error) {
+      const code = res.ok ? Number(data.error.code) : res.status;
+      throw Error(routerFailure(code, data?.error?.message || data?.error));
+    }
+    const first = data?.data?.[0];
+    const raw = first?.b64_json;
+    if (typeof raw !== 'string' || !raw.trim()) throw Error('未收到图片数据，请先检查 OpenRouter 用量记录。');
+    const mime = first.media_type || (raw.startsWith('/9j/') ? 'image/jpeg' : raw.startsWith('UklGR') ? 'image/webp' : 'image/png');
+    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(mime)) throw Error('返回的图片格式暂不支持。');
+    const img = new Image();
+    img.src = 'data:' + mime + ';base64,' + raw;
+    try { await img.decode(); } catch { throw Error('返回的图片损坏，请先检查 OpenRouter 用量记录。'); }
+    return img.src;
+  }
   async function generateImageViaProvider({ prompt, style = '', ratio = '16:9', title = '' }) {
     const prov = imgProviderSelect.value;
     const fallback=()=>sanaImage(prompt,style,ratio);
     if(prov==='sana')return fallback();
     if(prov==='auto' && cloudBlocked())return fallback();
-    if (prov === 'openrouter') {
-      const key = (orImgApiKey?.value || localStorage.getItem('folio_openrouter_key') || '').trim();
-      const modelId = (orImgModel?.value || 'black-forest-labs/flux.2-pro').trim();
-      if (!key) throw new Error('请先展开下方「生图引擎设置」填写 OpenRouter API Key');
-      localStorage.setItem('folio_openrouter_key', key); localStorage.setItem('folio_openrouter_img_model', modelId);
-      const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, 'HTTP-Referer': location.origin, 'X-Title': 'Folio Editor' },
-        body: JSON.stringify({ model: modelId, modalities: ['image', 'text'], messages: [{ role: 'user', content: 'Generate a clean, high-aesthetic editorial image (aspect ratio ' + ratio + ', NO text/letters/watermark, subject centered). Scene: ' + prompt + '. Style: ' + (style || 'clean modern editorial photography') + '. Context: ' + title }] })
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error((data && data.error && (data.error.message || data.error.metadata?.raw)) || ('OpenRouter HTTP ' + resp.status));
-      const msg = data.choices && data.choices[0] && data.choices[0].message;
-      const imgUrl = msg?.images?.[0]?.image_url?.url || msg?.images?.[0]?.url || '';
-      if (imgUrl) return imgUrl;
-      const contentStr = typeof msg?.content === 'string' ? msg.content : JSON.stringify(msg?.content || '');
-      const m = contentStr.match(/data:image\/[a-zA-Z]+;base64,[A-Za-z0-9+/=]+/);
-      if (m) return m[0];
-      throw new Error('该 OpenRouter 模型未返回图片数据，请确认所选模型支持 image 输出');
-    }
+    if (prov === 'openrouter') return routerImage(prompt, style, ratio, title);
     const freeModel = document.getElementById('builtinImgModel')?.value || '@cf/leonardo/lucid-origin';
     const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, style, ratio, title, model: freeModel }) });
     const data = await resp.json();
