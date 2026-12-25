@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "版度 Folio - 公众号/今日头条极简排版助手",
+  "version": "1.1.0",
+  "description": "极简杂志风公众号与今日头条排版插件：支持幽灵大数字标题、极简黑主题、Markdown自动识别章节、Gemini AI自动排版与一键复制内联样式。",
+  "permissions": [
+    "tabs",
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "action": {
+    "default_title": "打开 版度 Folio 排版编辑器",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
