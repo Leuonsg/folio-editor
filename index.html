@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>版度 Folio · 公众号 / 今日头条极简排版编辑器</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="mode-phone">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand" aria-label="版度 folio"><svg class="brand-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 891 360" fill="currentColor" aria-label="版度 folio"><path fill-rule="evenodd" d="M718.5 296L718.5 351.5L723 351.5L723 296ZM846.5 295.5L842 296L836.5 298L828 304L824.5 308.5L822 313.5L820 321L820 327.5L822 335L824.5 340L828 344.5L833 348.5L839 351.5L840.5 351.5L842 352.5L850.5 353L855 352.5L864 348.5L870.5 342.5L872.5 340L876.5 331L877 322.5L876.5 317.5L872.5 308.5L866 301.5L855 296ZM847 300L854 300.5L862 304L869 311.5L872.5 318.5L872.5 322.5L872 330L867.5 339L862 344.5L857 347L850 348.5L843 348L839.5 347L832 342L828 337L826 333L824.5 327L824.5 321.5L826 315.5L828 311.5L831.5 307L835 304L839.5 301.5ZM482.5 295.5L478 296L472.5 298L464 304L460.5 308.5L458 313.5L456 321L456 327.5L458 335L460.5 340L464 344.5L469 348.5L475 351.5L476.5 351.5L478 352.5L486.5 353L491 352.5L500 348.5L506.5 342.5L508.5 340L512.5 331L513 322.5L512.5 317.5L508.5 308.5L502 301.5L491 296ZM483 300L490 300.5L498 304L505 311.5L508 318.5L508.5 322.5L508 330L503.5 339L498 344.5L493 347L486 348.5L479 348L475.5 347L468 342L464 337L462 333L460.5 327L460.5 321.5L462 315.5L464 311.5L467.5 307L471 304L475.5 301.5ZM719.5 276L717 278L716.5 281.5L718.5 284L722 284.5L724.5 282.5L725 279L723 276.5ZM366.5 275L362.5 274.5L356 275L350.5 279L347.5 286L346.5 296L334 296L334 300.5L346.5 300.5L347 301L347 351.5L351.5 351.5L351.5 301L352 300.5L366.5 300.5L366.5 296L352 296L351.5 295.5L352 286.5L354 282L357.5 279L361 278L366.5 278.5ZM609 274L609 351.5L613.5 351.5L613.5 274ZM884 222.5L879 221L864.5 220L862 219L847.5 217L828 212L811.5 206L790.5 195.5L792 193.5L799 189L811.5 178.5L825.5 164.5L831 157L836.5 151L841 149.5L844 147.5L830.5 136.5L829 136.5L821.5 144L722.5 144L722 143.5L709.5 143L709 143.5L711 148.5L722 148L722.5 147.5L739.5 147.5L742.5 151.5L749 163L757 173.5L776 193.5L764 202L750 210L728 221L710.5 227.5L708 229L706.5 229L690 235L688 235L687 236L685 236L683 237.5L709 231.5L710.5 230.5L728.5 225.5L732.5 223.5L744.5 219.5L765.5 210L783 199.5L784 199.5L801.5 211.5L831.5 226.5L833 226.5L849.5 232.5L855 233.5L860.5 235.5L863 235.5L864.5 236.5L867 236.5L868.5 237.5L870.5 236.5L872.5 232.5L878 226.5ZM742 148L742.5 147.5L822 147.5L822.5 148.5L811 163L796 178L784 188L781 189.5L772 183L759.5 171.5L749.5 159.5ZM171.5 88L159 88L159 307.5L158.5 308L36 308L36 320.5L171.5 320.5ZM698 81.5L701 86.5L711.5 86L712 85.5L740.5 85.5L741 86L741 128L741.5 128.5L745 127.5L749 125.5L751.5 122.5L752 117.5L810.5 117.5L811 118L811 128L811.5 128.5L817 126.5L821.5 122L821.5 86L822 85.5L876 85.5L861.5 71.5L860 71.5L850.5 82L822 82L821.5 81.5L821.5 67.5L827 61L825.5 60L820.5 59L809.5 55L809 57L810 59.5L810 64L811 67.5L811 81.5L810.5 82L752 82L751.5 81.5L751.5 66.5L756 61L739.5 55L739 57L740 59.5L740 64L741 67.5L741 81.5L740.5 82L709.5 82L703 81ZM751.5 86L752 85.5L810.5 85.5L811 86L811 113.5L810.5 114L752 114L751.5 113.5ZM141.5 50L6 50L6 281.5L18.5 281.5L18.5 63L19 62.5L141.5 62.5ZM882 46L869.5 31.5L868.5 31.5L858.5 43L687.5 43L671 35L673.5 40.5L675 50.5L675 107L674.5 107.5L674.5 119L674 119.5L674 128L673 133L673 140.5L671 151L671 154.5L670 157.5L670 161L665 184.5L661 196L660 201L657 207.5L655 214L646 233L653 224.5L657.5 216.5L661.5 211L663.5 205.5L667.5 198L674.5 178.5L674.5 176.5L678.5 162.5L682.5 138.5L682.5 131.5L684 118L684.5 47L685 46.5L882 46.5ZM557.5 15L550 19L533 26L531.5 26L514.5 32L497 36L495 37L492 37L489.5 38L477 40L476 39L467.5 36L461.5 33L461 33.5L463 37.5L463 40.5L464 43.5L464 109.5L463.5 110L463 128L462 131.5L461 145L460 147.5L457 165L456 166.5L456 168.5L453 177.5L452 183L448 192.5L447 196.5L436 221L427 235.5L437 224.5L446.5 210.5L455.5 193L461.5 178L463.5 169.5L466.5 161L469.5 144.5L470.5 142.5L471.5 128.5L472.5 125L473.5 94L474 93.5L488.5 93.5L489.5 95L490 101L491 103.5L491 107L492 110.5L492 114L493 115.5L493 118L494 120L497 134L502 148L502 149.5L513.5 175.5L502 189.5L486 205.5L467 221L447 234.5L467 224.5L486 212.5L505 197.5L518 184.5L520.5 186.5L528 198L538 209.5L552.5 223L565 232L566.5 232L574.5 224.5L583.5 221L583 220L573 216L559.5 208.5L546.5 199L534.5 187.5L525.5 176.5L525.5 175.5L534 165L546.5 145L556.5 124L562.5 109L565 100.5L572 95L573 93.5L558.5 81.5L557.5 81.5L549.5 90L474.5 90L473.5 89L474.5 44L475 43.5L485.5 42.5L489 41.5L494 41.5L510.5 38.5L514 38.5L516.5 37.5L520 37.5L527.5 35.5L530.5 35.5L532.5 34.5L540.5 33.5L554.5 29.5L557 29.5L558.5 28.5L571 29.5ZM553 93.5L554 94.5L543 125L540 130.5L538 136L524 161L521 165.5L519 167L515.5 162L507.5 146.5L500.5 129.5L498.5 121.5L495 112L491 94L491.5 93.5ZM399.5 10L399 11L401 16L401 19.5L402 23L402 83.5L401.5 84L371 84L370.5 83.5L370.5 32.5L375 26L364 22L362 22L361 21L359 21L357.5 20L357 20.5L359.5 25.5L361 35L361 121.5L360.5 122L360.5 133.5L360 134L360 141L359 145L359 151L354 180.5L352 186L352 188L351 189.5L349 199L345 208.5L345 210L343 214L342 218L334 234.5L335.5 233.5L342 225.5L349.5 214L356.5 199L356.5 197.5L361.5 184.5L361.5 182.5L365.5 169L365.5 166L366.5 163.5L366.5 160.5L368.5 151.5L369.5 134.5L370.5 132.5L408.5 132.5L409 133L409 223L409.5 223.5L415 221.5L418 219.5L420.5 216L420.5 139L427 132.5L412.5 122.5L411 122.5L404 129L371 129L370 128L370.5 88L371 87.5L450 87.5L450 87L437.5 73.5L436 73.5L426.5 84L412 84L411.5 83.5L411.5 24.5L418 17L411 14L403.5 12ZM823.5 7L829.5 15L834 24L837 34.5L839.5 34.5L848.5 25L849.5 20.5L848 17.5L844 14L838 11Z"/></svg></div>
+      <button id="btnDrafts" class="btn" data-tip="多文章草稿箱 (本地 IndexedDB)">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+        <span>草稿</span><span id="draftsBadge" class="badge-num">1</span>
+      </button>
+      <div class="platform-switch" id="platformSwitch">
+        <button class="plat-btn active" data-platform="wechat">公众号</button>
+        <button class="plat-btn" data-platform="toutiao">头条</button>
+      </div>
+      <div class="mode-switch" id="modeSwitch" data-tip="工作模式 (专注 Ctrl+Shift+F)">
+        <button class="mode-btn active" data-mode="phone">标准</button>
+        <button class="mode-btn" data-mode="focus">专注</button>
+        <button class="mode-btn" data-mode="dual">双栏</button>
+      </div>
+    </div>
+    <div class="topbar-center">
+      <span id="wordCount" class="stat-pill">正文 0 字 · 标题 0 字</span>
+      <span id="saveStatus" class="save-status">已保存</span>
+    </div>
+    <div class="topbar-right">
+      <button id="btnUndo" class="btn icon-btn" data-tip="撤销 (Ctrl+Z)" aria-label="撤销"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg></button>
+      <button id="btnRedo" class="btn icon-btn" data-tip="重做 (Ctrl+Y)" aria-label="重做"><svg class="ic" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg></button>
+      <button id="btnBlocksToImg" class="btn" data-tip="非破坏性标记标题/色块在复制时转为高清图">
+        <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        <span id="rasterBtnText">转图</span><span id="rasterBadge" class="badge-num hidden">0</span>
+      </button>
+      <button id="btnAiLayout" class="btn ai-btn" data-tip="AI 智能排版">
+        <svg class="ic" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+        <span>AI 排版</span>
+      </button>
+      <button id="btnCopyWechat" class="btn primary" data-tip="一键复制富文本去发布">
+        <svg class="ic" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+        <span>复制发布</span>
+      </button>
+      <button id="btnThemeMode" class="btn icon-btn" data-tip="切换深色 / 浅色界面" aria-label="深色模式"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      <div class="more-wrap">
+        <button id="btnMoreMenu" class="btn icon-btn" data-tip="更多操作" aria-label="更多操作"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+        <div id="moreDropdown" class="more-dropdown hidden">
+          <button id="btnPurePhonePreview" class="menu-item"><svg class="ic" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>纯净手机预览</button><button id="btnToggleMarks" class="menu-item"><svg class="ic" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span id="toggleMarksText">隐藏编辑标记</span></button><button id="btnPreviewRaster" class="menu-item hidden"><svg class="ic" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>预览转图对比</button>
+          <button id="btnAiImageMenu" class="menu-item"><svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>AI 智能配图</button><button id="btnManualSave" class="menu-item"><svg class="ic" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>立即保存草稿</button>
+          <button id="btnOpenClean" class="menu-item"><svg class="ic" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>一键格式清理</button>
+          <button id="btnMarkdown" class="menu-item"><svg class="ic" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>导入 Markdown</button>
+          <button id="btnHistory" class="menu-item"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>历史版本 (<span id="historyCount">0</span>)</button>
+          <button id="btnExportHtml" class="menu-item"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>导出 HTML</button>
+          <div class="menu-divider"></div>
+          <button id="btnClear" class="menu-item danger"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>清空文章</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar-left">
+      <div class="panel-tabs" id="tplTabs"><button class="ptab active" data-cat="title">标题</button><button class="ptab" data-cat="card">卡片</button><button class="ptab" data-cat="image">图文</button><button class="ptab" data-cat="divider">分隔/引导</button></div>
+      <div class="panel-tip">点击插入；<b>选中正文后点击直接转换</b></div>
+      <div class="tpl-list" id="tplList"></div>
+    </aside>
+    <main class="editor-stage">
+      <div class="format-bar">
+        <button class="fmt-btn" data-cmd="bold" data-tip="加粗 (Ctrl+B)"><svg class="ic" viewBox="0 0 24 24"><path d="M14 12a4 4 0 0 0 0-8H6v8"/><path d="M15 20a4 4 0 0 0 0-8H6v8Z"/></svg></button>
+        <button class="fmt-btn" data-cmd="italic" data-tip="斜体 (Ctrl+I)"><svg class="ic" viewBox="0 0 24 24"><line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/></svg></button>
+        <button class="fmt-btn" data-cmd="underline" data-tip="下划线 (Ctrl+U)"><svg class="ic" viewBox="0 0 24 24"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" x2="20" y1="20" y2="20"/></svg></button>
+        <button class="fmt-btn" data-cmd="strikeThrough" data-tip="删除线"><svg class="ic" viewBox="0 0 24 24"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/></svg></button>
+        <span class="sep"></span>
+        <button class="fmt-btn" id="btnHighlight" data-tip="主题色高亮"><svg class="ic" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></button>
+        <button class="fmt-btn" id="btnTextColor" data-tip="主题色文字"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="m6 16 6-12 6 12"/><path d="M8 12h8"/></svg></button>
+        <span class="sep"></span>
+        <button class="fmt-btn" data-cmd="justifyLeft" data-tip="左对齐"><svg class="ic" viewBox="0 0 24 24"><line x1="21" x2="3" y1="6" y2="6"/><line x1="15" x2="3" y1="12" y2="12"/><line x1="17" x2="3" y1="18" y2="18"/></svg></button>
+        <button class="fmt-btn" data-cmd="justifyCenter" data-tip="居中对齐"><svg class="ic" viewBox="0 0 24 24"><line x1="21" x2="3" y1="6" y2="6"/><line x1="17" x2="7" y1="12" y2="12"/><line x1="19" x2="5" y1="18" y2="18"/></svg></button>
+        <button class="fmt-btn" data-cmd="justifyRight" data-tip="右对齐"><svg class="ic" viewBox="0 0 24 24"><line x1="21" x2="3" y1="6" y2="6"/><line x1="21" x2="9" y1="12" y2="12"/><line x1="21" x2="7" y1="18" y2="18"/></svg></button>
+        <span class="sep"></span>
+        <button class="fmt-btn" data-cmd="insertUnorderedList" data-tip="无序列表"><svg class="ic" viewBox="0 0 24 24"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg></button>
+        <button class="fmt-btn" data-cmd="insertOrderedList" data-tip="有序列表"><svg class="ic" viewBox="0 0 24 24"><line x1="10" x2="21" y1="6" y2="6"/><line x1="10" x2="21" y1="12" y2="12"/><line x1="10" x2="21" y1="18" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg></button>
+        <button class="fmt-btn" id="btnInsertImg" data-tip="插入图片（支持多选）"><svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
+        <button class="fmt-btn" id="btnAiImageBar" data-tip="AI 智能配图（根据文章免费生图）"><svg class="ic" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span style="font-size:11.5px;margin-left:2px;">配图</span></button><input type="file" id="imgFileInput" accept="image/*" multiple style="display:none" />
+        <span class="sep"></span>
+        <span id="imgTools" class="img-tools hidden">
+          <span class="img-tools-label">图片:</span>
+          <button class="fmt-btn img-w-btn" data-w="35%">35%</button>
+          <button class="fmt-btn img-w-btn" data-w="50%">50%</button>
+          <button class="fmt-btn img-w-btn" data-w="75%">75%</button>
+          <button class="fmt-btn img-w-btn" data-w="100%">通栏</button>
+          <button class="fmt-btn img-a-btn" data-a="left">左</button>
+          <button class="fmt-btn img-a-btn" data-a="center">中</button>
+          <button class="fmt-btn" id="imgRadiusBtn" data-tip="切换图片圆角">圆角</button>
+          <button class="fmt-btn" id="imgDelBtn" data-tip="删除选中图片" style="color:#dc2626;">删除</button>
+        </span>
+        <button class="fmt-btn" id="btnFormatCleanBar" data-tip="一键格式清理"><svg class="ic" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+        <button class="fmt-btn" id="btnAutoFormat" data-tip="一键优化段落间距与对齐"><svg class="ic" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg></button>
+        <button class="fmt-btn hidden" id="btnExitFocus" data-tip="退出专注模式">退出专注</button>
+      </div>
+      <div id="consistencyBar" class="consistency-bar hidden"></div>
+      <div id="conflictBar" class="consistency-bar warn hidden"></div>
+      <div class="stage-split" id="stageSplit">
+        <div class="canvas-scroll" id="editorScroll">
+          <div class="article-frame wechat-mode" id="articleFrame">
+            <div class="phone-notch"><span>9:41</span><span id="frameLabel">微信公众号预览（手机端）</span><span>5G</span></div>
+            <div id="articlePaper" class="folio air">
+              <textarea id="articleTitle" rows="1" class="article-title-input" placeholder="在这里输入文章标题..."></textarea>
+              <div class="article-meta"><span id="metaAuthor">原创 · 版度工作室</span><span id="metaDate"></span></div>
+              <div id="editor" class="editor-body" contenteditable="true" spellcheck="false"></div>
+            </div>
+          </div>
+        </div>
+        <div class="split-resizer" id="splitResizer" title="拖动调整左右宽度"></div>
+        <div class="dual-preview-pane" id="dualPreviewPane">
+          <div class="dual-preview-head"><span>实时手机预览 (390px)</span><label class="dual-sync-label"><input type="checkbox" id="toggleSyncScroll" checked /> 同步滚动</label></div>
+          <div class="dual-preview-scroll" id="dualPreviewScroll">
+            <div class="dual-phone-shell">
+              <div class="phone-notch"><span>9:41</span><span>实时预览</span><span>5G</span></div>
+              <div id="dualPreviewPaper" class="folio air">
+                <div id="dualPreviewTitle" class="dual-preview-title"></div>
+                <div class="article-meta"><span>原创 · 版度工作室</span><span id="dualMetaDate"></span></div>
+                <div id="dualPreviewBody" class="editor-body"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="blockToolbar" class="block-toolbar hidden">
+        <button type="button" data-bact="up" title="上移组件">↑</button>
+        <button type="button" data-bact="down" title="下移组件">↓</button>
+        <button type="button" data-bact="dup" title="复制组件">复制</button>
+        <button type="button" data-bact="plain" title="恢复为普通正文">转正文</button>
+        <button type="button" data-bact="del" title="删除组件" style="color:#f87171;">删除</button>
+      </div>
+    </main>
+    <aside class="sidebar-right">
+      <div class="section-head-row"><span class="section-head">全文主题 (4 套)</span><div style="display:flex;gap:8px;align-items:center;"><button id="btnResetThemeDefaults" class="link-btn" title="恢复当前主题默认参数">恢复主题默认</button><button id="btnOpenThemeGallery" class="link-btn">对比预览</button></div></div><div class="editorial-theme-grid" id="editorialThemeGrid"></div><details class="typo-group" id="personalTemplatesGroup"><summary><span>个人模板 (<span id="personalTplCount">0</span>)</span></summary><div class="typo-body"><div style="display:flex;gap:6px;flex-wrap:wrap;"><button id="btnSavePersonalTpl" class="btn" style="flex:1;justify-content:center;font-size:12px;">+ 保存当前排版</button><button id="btnExportPersonalTpl" class="btn" style="font-size:11px;padding:4px 8px;">导出</button><button id="btnImportPersonalTpl" class="btn" style="font-size:11px;padding:4px 8px;">导入</button><input type="file" id="importPersonalTplInput" accept=".json" style="display:none" /></div><div id="personalTemplatesList" class="tpl-personal-list"></div></div></details><div class="section-head-row" style="margin-top:4px;"><span class="section-head">快捷配色</span><button id="btnResetAllTypo" class="link-btn">恢复默认</button></div>
+      <div class="theme-grid" id="themeGrid"></div>
+      <details class="typo-group" open>
+        <summary>基础排版</summary>
+        <div class="typo-body">
+          <div class="control-item"><label>字体选择</label><select id="fontFamilySelect" class="mini-select"><option value="system">系统默认</option><option value="heiti">黑体 (无衬线)</option><option value="songti">宋体 (衬线)</option><option value="kaiti">楷体</option><option value="serif">优雅衬线 (Georgia/宋体)</option><option value="sans">现代无衬线 (PingFang/微软雅黑)</option></select></div>
+          <div class="control-item"><div class="ctrl-head"><label>正文字号</label><div class="ctrl-right"><input type="number" id="fontSizeNum" class="num-input" min="12" max="24" value="15" /><span>px</span><button class="reset-dot" data-reset="fontSize" title="重置">↺</button></div></div><input type="range" id="fontSizeRange" min="12" max="24" value="15" /><span id="fontSizeVal" class="sr-only">15px</span></div>
+          <div class="control-item"><div class="ctrl-head"><label>行间距</label><div class="ctrl-right"><input type="number" id="lineHeightNum" class="num-input" min="1.2" max="3.0" step="0.1" value="1.8" /><button class="reset-dot" data-reset="lineHeight" title="重置">↺</button></div></div><input type="range" id="lineHeightRange" min="1.2" max="3.0" step="0.1" value="1.8" /><span id="lineHeightVal" class="sr-only">1.8</span></div>
+          <div class="control-item"><div class="ctrl-head"><label>字间距</label><div class="ctrl-right"><input type="number" id="letterSpaceNum" class="num-input" min="0" max="5" step="0.5" value="0.5" /><span>px</span><button class="reset-dot" data-reset="letterSpacing" title="重置">↺</button></div></div><input type="range" id="letterSpaceRange" min="0" max="5" step="0.5" value="0.5" /><span id="letterSpaceVal" class="sr-only">0.5px</span></div>
+          <div class="control-item"><div class="ctrl-head"><label>段落间距</label><div class="ctrl-right"><input type="number" id="paraSpaceNum" class="num-input" min="0" max="40" value="14" /><span>px</span><button class="reset-dot" data-reset="paraSpacing" title="重置">↺</button></div></div><input type="range" id="paraSpaceRange" min="0" max="40" value="14" /></div>
+          <div class="control-item"><div class="ctrl-head"><label>页面左右留白</label><div class="ctrl-right"><input type="number" id="pagePadNum" class="num-input" min="0" max="32" value="22" /><span>px</span><button class="reset-dot" data-reset="pagePadding" title="重置">↺</button></div></div><input type="range" id="pagePadRange" min="0" max="32" value="22" /></div>
+          <div class="control-item row-between"><label for="toggleIndent">段落首行缩进 2 字</label><input type="checkbox" id="toggleIndent" /></div>
+          <div class="control-item row-between"><label for="toggleJustify">正文两端对齐</label><input type="checkbox" id="toggleJustify" checked /></div>
+        </div>
+      </details>
+      <details class="typo-group">
+        <summary>标题与色彩</summary>
+        <div class="typo-body">
+          <div class="control-item"><label>主题色</label><div class="color-row"><input type="color" id="customColor" value="#2563eb" /><span id="colorHex">#2563eb</span></div></div>
+          <div class="control-item"><div class="ctrl-head"><label>正文字体颜色</label><button class="reset-dot" data-reset="bodyColor" title="重置">↺</button></div><div class="color-row"><input type="color" id="bodyColorInput" value="#2b2b2b" /><span id="bodyColorHex">#2b2b2b</span></div></div>
+          <div class="control-item"><div class="ctrl-head"><label>标题字体颜色</label><button class="reset-dot" data-reset="titleColor" title="重置">↺</button></div><div class="color-row"><input type="color" id="titleColorInput" value="#111827" /><span id="titleColorHex">#111827</span></div></div>
+          <div class="control-item"><div class="ctrl-head"><label>标题上间距</label><div class="ctrl-right"><input type="number" id="headTopNum" class="num-input" min="0" max="48" value="24" /><span>px</span><button class="reset-dot" data-reset="headingTop" title="重置">↺</button></div></div><input type="range" id="headTopRange" min="0" max="48" value="24" /></div>
+          <div class="control-item"><div class="ctrl-head"><label>标题下间距</label><div class="ctrl-right"><input type="number" id="headBottomNum" class="num-input" min="0" max="48" value="14" /><span>px</span><button class="reset-dot" data-reset="headingBottom" title="重置">↺</button></div></div><input type="range" id="headBottomRange" min="0" max="48" value="14" /></div>
+        </div>
+      </details>
+      <details class="typo-group">
+        <summary>卡片与图片</summary>
+        <div class="typo-body">
+          <div class="control-item"><div class="ctrl-head"><label>卡片内边距</label><div class="ctrl-right"><input type="number" id="cardPadNum" class="num-input" min="0" max="32" value="14" /><span>px</span><button class="reset-dot" data-reset="cardPadding" title="重置">↺</button></div></div><input type="range" id="cardPadRange" min="0" max="32" value="14" /></div>
+          <div class="control-item"><div class="ctrl-head"><label>卡片圆角</label><div class="ctrl-right"><input type="number" id="cardRadNum" class="num-input" min="0" max="24" value="8" /><span>px</span><button class="reset-dot" data-reset="cardRadius" title="重置">↺</button></div></div><input type="range" id="cardRadRange" min="0" max="24" value="8" /></div>
+          <div class="control-item"><div class="ctrl-head"><label>图片圆角</label><div class="ctrl-right"><input type="number" id="imgRadNum" class="num-input" min="0" max="24" value="8" /><span>px</span><button class="reset-dot" data-reset="imgRadius" title="重置">↺</button></div></div><input type="range" id="imgRadRange" min="0" max="24" value="8" /></div>
+          <div class="control-item"><div class="ctrl-head"><label>图片宽度</label><div class="ctrl-right"><input type="number" id="imgWidthNum" class="num-input" min="30" max="100" value="100" /><span>%</span><button class="reset-dot" data-reset="imgWidth" title="重置">↺</button></div></div><input type="range" id="imgWidthRange" min="30" max="100" value="100" /></div>
+          <div class="control-item"><div class="ctrl-head"><label>分隔线粗细</label><div class="ctrl-right"><input type="number" id="divThickNum" class="num-input" min="1" max="5" value="1" /><span>px</span><button class="reset-dot" data-reset="dividerThickness" title="重置">↺</button></div></div><input type="range" id="divThickRange" min="1" max="5" value="1" /></div>
+        </div>
+      </details>
+    </aside>
+  </div>
+  <div id="draftsDrawer" class="drawer hidden">
+    <div class="drawer-backdrop" id="draftsBackdrop"></div>
+    <div class="drawer-panel">
+      <div class="drawer-header"><div><div style="font-weight:700;font-size:14px;">多文章草稿箱</div><div style="font-size:11px;color:var(--muted);margin-top:2px;">数据保存在当前浏览器 IndexedDB 本地</div></div><button id="draftsClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="drawer-controls"><input type="text" id="draftSearchInput" class="drawer-search" placeholder="搜索文章标题或正文..." /><button id="btnNewArticle" class="btn primary">+ 新建</button></div>
+      <div class="drawer-tabs" id="draftFilterTabs"><button class="ptab active" data-filter="all">全部</button><button class="ptab" data-filter="starred">收藏</button><button class="ptab" data-filter="trash">回收站</button></div>
+      <div class="drawer-folders"><select id="folderFilterSelect" class="mini-select" style="flex:1;"><option value="">全部文件夹</option></select><button id="btnNewFolder" class="btn" style="padding:4px 8px;font-size:12px;">+ 文件夹</button></div>
+      <div id="draftsList" class="drafts-list"></div>
+      <div class="drawer-footer"><button id="btnExportBackup" class="btn" style="font-size:12px;">导出全部备份</button><button id="btnImportBackup" class="btn" style="font-size:12px;">导入备份</button><input type="file" id="importBackupInput" accept=".json" style="display:none" /></div>
+    </div>
+  </div>
+  <div id="cleanModal" class="modal hidden">
+    <div class="modal-backdrop" id="cleanBackdrop"></div>
+    <div class="modal-box" style="width:680px;max-height:90vh;">
+      <div class="modal-header"><span>一键格式清理</span><button id="cleanClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="ai-body">
+        <div class="ai-checks-grid" style="grid-template-columns:repeat(3,1fr);">
+          <label><input type="checkbox" id="clnWebStyle" checked /> 清除外部网页样式</label><label><input type="checkbox" id="clnEmptyLines" checked /> 清除多余空行</label><label><input type="checkbox" id="clnBadHtml" checked /> 清除无效 HTML</label><label><input type="checkbox" id="clnFontBg" checked /> 清除异常字体/底色</label><label><input type="checkbox" id="clnMarkdown" checked /> 自动识别 Markdown</label><label><input type="checkbox" id="clnKeepMedia" checked /> 保留图片和表格</label><label><input type="checkbox" id="clnAiCite" /> 删除 AI 引用残留</label><label><input type="checkbox" id="clnPunct" /> 统一中英文标点</label><label><input type="checkbox" id="clnSpaces" /> 规范中英文/数字间距</label><label><input type="checkbox" id="clnMergeBreaks" /> 合并异常换行</label>
+        </div>
+        <div id="cleanPreviewMeta" style="font-size:12px;color:var(--muted);">点击「预览清理效果」查看变更，确认后再应用（支持撤销）。</div>
+        <div id="cleanPreviewBox" class="preview-body" style="border:1px solid var(--border);border-radius:8px;max-height:260px;display:none;"></div>
+      </div>
+      <div class="modal-footer"><button id="cleanCancel" class="btn">取消</button><button id="cleanPreviewBtn" class="btn">预览清理效果</button><button id="cleanApplyBtn" class="btn primary">确认应用清理</button></div>
+    </div>
+  </div>
+  <div id="mdModal" class="modal hidden">
+    <div class="modal-backdrop" id="mdBackdrop"></div>
+    <div class="modal-box">
+      <div class="modal-header"><span>导入 Markdown</span><button id="mdClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <textarea id="mdInput" placeholder="# 一级标题&#10;&#10;## 二级标题&#10;&#10;支持 **加粗**、*斜体*、[链接](https://...)、代码块、表格、> 引用块、- 列表项..."></textarea>
+      <div class="modal-footer"><button id="mdCancel" class="btn">取消</button><button id="mdApply" class="btn primary">转换并填入编辑器</button></div>
+    </div>
+  </div>
+  <div id="aiModal" class="modal hidden">
+    <div class="modal-backdrop" id="aiBackdrop"></div>
+    <div class="modal-box ai-modal-box">
+      <div class="modal-header"><span>AI 智能排版（免费免配置）</span><button id="aiClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="ai-body">
+        <div class="ai-tip-banner">支持免费内置 <b>Qwen / DeepSeek / Llama</b>（免 Key 直接用），也可切换 <b>OpenRouter API</b> 选用 DeepSeek / Qwen / Kimi 免费 <code>:free</code> 模型。</div>
+        <details open style="margin-top:4px;font-size:12px;color:var(--muted);">
+          <summary style="cursor:pointer;user-select:none;font-weight:600;color:var(--text);">AI 模型与服务商设置（Qwen / DeepSeek / Kimi / Gemini）</summary>
+          <div class="ai-row" style="margin-top:8px;">
+            <div class="ai-field"><label>AI 服务商</label><select id="aiProvider"><option value="builtin" selected>内置免费 AI（免配置）</option><option value="openrouter">OpenRouter API（支持 :free）</option><option value="gemini">Gemini API</option></select></div>
+            <div class="ai-field grow" id="builtinTxtModelField"><label>免费内置模型（免 Key）</label><select id="builtinTxtModel"><option value="@cf/qwen/qwen2.5-coder-32b-instruct" selected>Qwen 2.5 32B（通义千问 · 免费推荐）</option><option value="@cf/deepseek-ai/deepseek-r1-distill-qwen-32b">DeepSeek R1 32B（深度求索 · 免费）</option><option value="@cf/meta/llama-3.3-70b-instruct-fp8-fast">Llama 3.3 70B（Meta · 免费）</option></select></div>
+            <div class="ai-field grow" id="openrouterKeyField"><label>OpenRouter Key（仅存本机）</label><input type="password" id="openrouterApiKey" placeholder="sk-or-v1-..." /></div>
+            <div class="ai-field grow" id="geminiKeyField"><label>Gemini Key（仅存本机）</label><input type="password" id="geminiApiKey" placeholder="AIza..." /></div>
+          </div>
+          <div class="ai-row" style="margin-top:6px;">
+            <div class="ai-field grow" id="openrouterModelField"><label>OpenRouter 模型 ID（可选或手填任意 :free 模型）</label><select id="openrouterModel"><option value="deepseek/deepseek-chat-v3-0324:free">DeepSeek V3 (免费 :free)</option><option value="deepseek/deepseek-r1:free">DeepSeek R1 (免费 :free)</option><option value="qwen/qwen3-235b-a22b:free">Qwen 3 235B (免费 :free)</option><option value="moonshotai/kimi-k2:free">Kimi K2 (免费 :free)</option><option value="meta-llama/llama-3.3-70b-instruct:free">Llama 3.3 70B (免费 :free)</option></select></div>
+            <div class="ai-field grow" id="geminiModelField"><label>Gemini 模型</label><select id="geminiModel"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (推荐/快)</option><option value="gemini-3.5-flash">gemini-3.5-flash (均衡)</option></select></div>
+          </div>
+        </details>
+        <div class="ai-row"><div class="ai-field grow"><label>排版风格</label><select id="aiStyle"><option value="auto" selected>AI 智能定制风格（根据文章题材自由设计）</option><option value="magazine">极简杂志风</option><option value="wechat">经典公众号干货风</option><option value="toutiao">今日头条爆款阅读风</option><option value="tech">极客科技 / 测评风</option><option value="literary">文艺随笔 / 散文风</option><option value="news">财经资讯 / 简报风</option><option value="xiaohongshu">小红书 / 轻快种草风</option><option value="ecommerce">电商带货 / 产品种草风</option></select></div></div>
+        <div class="ai-field"><label>自定义视觉要求（选填）</label><input type="text" id="aiCustomPrompt" list="customStylePresets" placeholder="点击下拉选择预设，或自由输入..." /><datalist id="customStylePresets"><option value="红黑震撼曝光风：深黑标题配朱红警示标签"></option><option value="苹果发布会极简大字报风：大留白、超高对比度大字金句"></option><option value="复古报刊专栏风：暖米白纸感底色 + 优雅衬线标题"></option></datalist></div>
+        <div class="ai-field"><label>原文保护与排版选项</label><div class="ai-checks-grid"><label><input type="checkbox" id="optStrictText" checked /> 严格保留原文</label><label><input type="checkbox" id="optDetectHeadings" checked /> 自动识别章节标题</label><label><input type="checkbox" id="optHighlightKey" checked /> 自动突出重点内容</label><label><input type="checkbox" id="optSplitLong" /> 自动拆分长段落</label><label><input type="checkbox" id="optGenSummary" /> 自动生成文章摘要</label><label><input type="checkbox" id="optPolish" /> 自动润色文章</label><label><input type="checkbox" id="optGenTitle" /> 自动生成主标题</label><label><input type="checkbox" id="optAddEmoji" /> 自动添加 Emoji</label></div></div>
+        <div class="ai-field"><label>粘贴文章草稿（留空则排版当前编辑器内容）</label><textarea id="aiSourceText" placeholder="把纯文本草稿粘贴到这里..."></textarea></div>
+        <div id="aiStatus" class="ai-status hidden"></div>
+      </div>
+      <div class="modal-footer"><button id="aiCancel" class="btn">取消</button><button id="aiRun" class="btn primary">开始 AI 排版</button></div>
+    </div>
+  </div>
+  <div id="ghostModal" class="modal hidden">
+    <div class="modal-backdrop" id="ghostBackdrop"></div>
+    <div class="modal-box" style="width:460px;">
+      <div class="modal-header"><span>插入幽灵数字标题</span><button id="ghostClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="ai-body"><div class="ai-field"><label>大数字</label><input type="text" id="ghostNum" value="01" /></div><div class="ai-field"><label>英文眉题</label><input type="text" id="ghostEyebrow" value="SECTION 01 · INSIGHT" /></div><div class="ai-field"><label>黑粗中文主标题</label><input type="text" id="ghostTitle" value="这里输入黑粗中文大标题" /></div></div>
+      <div class="modal-footer"><button id="ghostCancel" class="btn">取消</button><button id="ghostInsert" class="btn primary">插入</button></div>
+    </div>
+  </div>
+  <div id="historyModal" class="modal hidden">
+    <div class="modal-backdrop" id="historyBackdrop"></div>
+    <div class="modal-box" style="width:560px;">
+      <div class="modal-header"><span>当前文章历史版本（保留最近 20 个）</span><button id="historyClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div id="historyList" class="history-list"></div>
+      <div class="modal-footer"><button id="historySaveNow" class="btn">立即保存当前快照</button><button id="historyCloseBtn" class="btn primary">关闭</button></div>
+    </div>
+  </div>
+  <div id="clearModal" class="modal hidden">
+    <div class="modal-backdrop" id="clearBackdrop"></div>
+    <div class="modal-box" style="width:420px;">
+      <div class="modal-header"><span>确认清空文章</span><button id="clearClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="ai-body" style="padding:18px 20px;font-size:13px;color:var(--text);line-height:1.7;">确定要清空当前编辑区的标题与正文吗？<br/><span style="color:#059669;">系统会在清空前自动保存历史版本，可随时在「历史版本」或按 Ctrl+Z 恢复。</span></div>
+      <div class="modal-footer"><button id="clearCancel" class="btn">取消</button><button id="clearConfirm" class="btn primary" style="background:#dc2626;">确认清空</button></div>
+    </div>
+  </div>
+  <div id="aiPreviewModal" class="modal hidden">
+    <div class="modal-backdrop" id="aiPreviewBackdrop"></div>
+    <div class="modal-box" style="width:760px;max-height:90vh;">
+      <div class="modal-header"><span>AI 排版结果预览（确认后才会应用）</span><button id="aiPreviewClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div id="aiPreviewCheck" class="consistency-bar" style="border-bottom:1px solid var(--border);"></div>
+      <div class="preview-tabs"><button class="ptab active" data-pv="styled">排版结果</button><button class="ptab" data-pv="original">原文内容</button><button class="ptab" data-pv="diff">差异检查</button></div>
+      <div id="aiPreviewBody" class="preview-body"></div>
+      <div class="modal-footer"><button id="aiPreviewCancel" class="btn">取消并保留原文</button><button id="aiPreviewRegen" class="btn">重新生成</button><button id="aiPreviewApply" class="btn primary">应用排版</button></div>
+    </div>
+  </div>
+  <div id="rasterPreviewModal" class="modal hidden">
+    <div class="modal-backdrop" id="rasterPreviewBackdrop"></div>
+    <div class="modal-box" style="width:920px;max-width:96vw;max-height:92vh;">
+      <div class="modal-header">
+        <span>转图效果预览与清晰度检查</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="zoom-switch" id="rasterZoomSwitch"><button class="zbtn active" data-zoom="fit">适应窗口</button><button class="zbtn" data-zoom="100">100%</button><button class="zbtn" data-zoom="150">150%</button><button class="zbtn" data-zoom="200">200%</button></div>
+          <button id="rasterPreviewClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+      </div>
+      <div id="rasterPreviewBody" class="preview-body" style="max-height:68vh;"></div>
+      <div class="modal-footer"><button id="rasterPreviewUnmark" class="btn">取消全部转图标记</button><button id="rasterPreviewDone" class="btn primary">关闭预览</button></div>
+    </div>
+  </div>
+  <div id="imgLightbox" class="modal hidden" style="z-index:250;">
+    <div class="modal-backdrop" id="imgLightboxBg"></div>
+    <div class="lightbox-box">
+      <div class="lightbox-head"><span id="imgLightboxInfo">100% 实际显示效果</span><button id="imgLightboxClose" class="close-btn" style="color:#fff;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="lightbox-scroll"><img id="imgLightboxImg" src="" alt="100% 预览" /></div>
+    </div>
+  </div>
+  <nav class="mobile-nav" id="mobileNav">
+    <button class="mnav-btn active" data-pane="editor"><svg class="ic" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg><span>编辑</span></button>
+    <button class="mnav-btn" data-pane="templates"><svg class="ic" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg><span>组件</span></button>
+    <button class="mnav-btn" data-pane="theme"><svg class="ic" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>排版</span></button>
+    <button class="mnav-btn" data-pane="drafts"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg><span>草稿</span></button>
+  </nav>
+  <div id="toast" class="toast hidden"></div>
+    <div id="themeGalleryModal" class="modal hidden">
+    <div class="modal-backdrop" id="themeGalleryBackdrop"></div>
+    <div class="modal-box" style="width:980px;max-width:96vw;height:88vh;">
+      <div class="modal-header">
+        <span>全文排版主题预览（点击左侧切换，确认后应用，不修改原文）</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <label style="font-size:12px;font-weight:400;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="chkKeepCustom" /> 保留局部自定义样式</label>
+          <div class="zoom-switch" id="themeCompareSwitch"><button class="zbtn active" data-tview="after">应用后</button><button class="zbtn" data-tview="before">应用前</button></div>
+          <button id="themeGalleryClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+      </div>
+      <div class="theme-gallery-body">
+        <div class="theme-gallery-list" id="themeGalleryList"></div>
+        <div class="theme-gallery-stage">
+          <div class="theme-phone-preview" id="themePhonePreview">
+            <div id="themePreviewPaper" class="folio air">
+              <div id="themePreviewTitle" class="dual-preview-title"></div>
+              <div class="article-meta"><span>原创 · 版度工作室</span><span id="themePreviewMeta"></span></div>
+              <div id="themePreviewContent" class="editor-body"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span id="themeGalleryDesc" style="margin-right:auto;font-size:12px;color:var(--muted);"></span>
+        <button id="themeGallerySetDefault" class="btn">设为默认主题</button>
+        <button id="themeGalleryCancel" class="btn">取消</button>
+        <button id="themeGalleryApply" class="btn primary">确认应用该主题</button>
+      </div>
+    </div>
+  </div>
+  <div id="purePhoneModal" class="modal hidden">
+    <div class="modal-backdrop" id="purePhoneBackdrop"></div>
+    <div class="modal-box" style="width:540px;max-width:96vw;height:90vh;">
+      <div class="modal-header">
+        <span>纯净手机预览（无编辑标记）</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="zoom-switch" id="phoneWidthSwitch"><button class="zbtn" data-pw="375">375px</button><button class="zbtn active" data-pw="390">390px</button><button class="zbtn" data-pw="414">414px</button><button class="zbtn" data-pw="430">430px</button></div>
+          <button id="purePhoneClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+      </div>
+      <div class="pure-phone-stage">
+        <div class="pure-phone-shell" id="purePhoneShell" style="width:390px;">
+          <div class="phone-notch"><span>9:41</span><span id="purePhoneLabel">390px 真机阅读宽度</span><span>5G</span></div>
+          <div id="purePhonePaper" class="folio air">
+            <div id="purePhoneTitle" class="dual-preview-title"></div>
+            <div class="article-meta"><span>原创 · 版度工作室</span><span id="purePhoneDate"></span></div>
+            <div id="purePhoneBody" class="editor-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <div id="publishCheckModal" class="modal hidden">
+    <div class="modal-backdrop" id="publishCheckBackdrop"></div>
+    <div class="modal-box" style="width:820px;max-width:96vw;max-height:92vh;">
+      <div class="modal-header">
+        <span id="publishCheckTitle">发布前检查与最终输出预览</span>
+        <button id="publishCheckClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+      <div class="pub-body">
+        <div id="toutiaoModeRow" class="pub-mode-row">
+          <button type="button" class="pub-mode-btn active" data-tmode="native"><strong>① 原生文字模式（默认推荐）</strong><span>100% 保留真实文字 · 0 自动转图 · 原生标题结构</span></button>
+          <button type="button" class="pub-mode-btn" data-tmode="hybrid"><strong>② 混合排版模式</strong><span>标题与正文全留文字 · 仅独立卡片/表格可选转图</span></button>
+          <button type="button" class="pub-mode-btn" data-tmode="visual"><strong>③ 视觉还原模式</strong><span>自定义逐项选择转图组件 · 禁止未经确认大面积转图</span></button>
+        </div>
+        <div id="pubStatsGrid" class="pub-stats-grid"></div>
+        <div id="pubStructStats" class="pub-struct-stats"></div>
+        <div id="pubWarnBanner" class="pub-warn-banner hidden"></div>
+        <div class="preview-tabs" id="pubPreviewTabs">
+          <button type="button" class="ptab active" data-pubtab="effect">最终发布效果预览</button>
+          <button type="button" class="ptab" data-pubtab="structure">文字与图片结构检查 (<span id="pubBlockCount">0</span>)</button>
+        </div>
+        <div id="pubPreviewStage" class="pub-preview-stage"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="pubClearAllRaster" class="btn" style="margin-right:auto;">取消全部转图（恢复原生文字）</button>
+        <button id="pubCancelBtn" class="btn">取消</button>
+        <button id="pubConfirmCopyBtn" class="btn primary">确认并复制到剪贴板</button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="aiImgModal" class="modal hidden">
+    <div class="modal-backdrop" id="aiImgBackdrop"></div>
+    <div class="modal-box" style="width:820px;max-width:96vw;max-height:92vh;">
+      <div class="modal-header">
+        <span>AI 智能配图 &amp; 公众号封面（免费内置生图）</span>
+        <button id="aiImgClose" class="close-btn" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+      <div class="preview-tabs" id="aiImgModeTabs"><button type="button" class="ptab active" data-imgtab="cover-ai">AI 画面封面 (2.35:1)</button><button type="button" class="ptab" data-imgtab="cover-typo">杂志文字封面（0秒出图）</button><button type="button" class="ptab" data-imgtab="inline">正文插图推荐</button></div>
+      <div class="ai-img-body hidden" id="aiImgInlinePane">
+        <div class="ai-img-controls">
+          <div class="ai-img-ctrl"><label>配图数量</label><select id="aiImgCount" class="mini-select"><option value="1">1 张</option><option value="2" selected>2 张（推荐）</option><option value="3">3 张</option></select></div>
+          <div class="ai-img-ctrl"><label>图片比例</label><select id="aiImgRatio" class="mini-select"><option value="16:9" selected>16:9 横版</option><option value="4:3">4:3 杂志</option><option value="1:1">1:1 方形</option></select></div>
+          <div class="ai-img-ctrl" style="flex:1.4;"><label>视觉风格</label><select id="aiImgStyle" class="mini-select"><option value="auto" selected>自动匹配当前主题气质</option><option value="真实纪实摄影，柔和自然光，杂志级构图">真实纪实摄影</option><option value="极简现代编辑部扁平插画，克制低饱和配色">极简杂志插画</option><option value="科技数码产品摄影，干净光影，高级极简">科技数码质感</option><option value="温暖生活胶片摄影，柔和暖色调，呼吸感留白">温暖生活胶片</option></select></div>
+          <label class="ai-img-cap-chk"><input type="checkbox" id="aiImgWithCaption" checked /> 附带图注</label>
+          <button id="btnAnalyzeImgPlan" class="btn primary" style="align-self:flex-end;">分析文章并推荐配图</button>
+        </div>
+        <div id="aiImgStatus" class="ai-status hidden"></div>
+        <div id="aiImgList" class="ai-img-list"><div class="ai-img-empty">点击右上角「分析文章并推荐配图」，AI 会通读当前文章并推荐最合适的配图位置、画面描述与免费高清配图（绝不未经确认擅自插入）。</div></div>
+      </div>
+      <div class="ai-img-body" id="aiImgCoverPane">
+        
+        <div id="coverTypoBox" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="ai-img-controls">
+            <div class="ai-img-ctrl"><label>封面主题风格</label><select id="typoCoverTheme" class="mini-select"><option value="air">01 极简留白 (Air)</option><option value="ledger">02 财经观察 (Ledger)</option><option value="signal">03 科技数码 (Signal)</option><option value="atlas">04 杂志专栏 (Atlas)</option></select></div>
+            <div class="ai-img-ctrl" style="flex:1;"><label>栏目眉题（选填）</label><input type="text" id="typoCoverKicker" class="ai-img-input" value="FOLIO · 深度观察" placeholder="例如：深度观察 / 通信笔记" /></div>
+            <div class="ai-img-ctrl" style="flex:1;"><label>底部署名 / 副标题（选填）</label><input type="text" id="typoCoverSub" class="ai-img-input" value="版度专栏" placeholder="例如：作者 / 公众号名" /></div>
+          </div>
+          <div class="ai-img-ctrl"><label>封面主标题（实时渲染，可输入 / 手动分行）</label><input type="text" id="typoCoverTitle" class="ai-img-input" placeholder="自动同步文章标题，可自由精简..." /></div>
+          <div id="typoCoverPreviewWrap" class="ai-cover-grid"></div>
+        </div>
+        <div id="coverAiBox" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="ai-img-controls">
+            <div class="ai-img-ctrl" style="flex:1.3;"><label>封面视觉风格</label><select id="aiCoverStyle" class="mini-select"><option value="auto" selected>自动匹配当前主题气质</option><option value="cinematic editorial photography, soft natural light, centered subject">高级摄影大片</option><option value="minimalist modern magazine editorial illustration, muted palette, centered">极简杂志插画</option><option value="clean tech product photography, studio lighting, minimalist, centered">科技数码质感</option><option value="dark luxury editorial atmosphere, subtle moody lighting, centered">深色商务氛围</option></select></div>
+            <label class="ai-img-cap-chk"><input type="checkbox" id="aiCoverTitleOverlay" /> 叠加极简标题文字</label>
+            <button id="btnGenCover" class="btn primary" style="align-self:flex-end;">✨ AI 一键生成封面</button>
+          </div>
+          <div class="ai-img-ctrl"><label>封面画面描述（留空则自动根据文章标题与正文构思，可自由修改）</label><input type="text" id="aiCoverPromptInput" class="ai-img-input" placeholder="例如：冬季清晨电动汽车驾驶舱内，方向盘暖色加热图标特写..." /></div>
+          <div id="aiCoverStatus" class="ai-status hidden"></div>
+          <div id="aiCoverPreviewWrap" class="ai-cover-grid"><div class="ai-img-empty" style="grid-column:1 / -1;">点击「✨ AI 一键生成封面」生成画面；也可在下方展开配置 OpenRouter API 调用更高画质模型。</div></div>
+        </div>
+        
+      </div>
+      <div style="padding:0 18px 10px;"><details class="typo-group" id="orImgEngineDetails" open>
+          <summary><span>免费生图模型选择（免配置 · 封面与正文插图通用）</span></summary>
+          <div class="typo-body">
+            <div class="ai-img-controls" style="padding:8px 10px;">
+              <div class="ai-img-ctrl"><label>生图渠道</label><select id="imgProviderSelect" class="mini-select"><option value="builtin" selected>内置免费模型（推荐）</option><option value="openrouter">OpenRouter API（自备 Key）</option></select></div>
+              <div class="ai-img-ctrl" id="builtinImgModelWrap" style="flex:2;"><label>选择免费生图模型（效果不满意可切换重试）</label><select id="builtinImgModel" class="mini-select"><option value="@cf/leonardo/lucid-origin" selected>Leonardo Lucid Origin（杂志光影质感 · 免费推荐）</option><option value="@cf/leonardo/phoenix-1.0">Leonardo Phoenix 1.0（语义精准 / 插画风 · 免费）</option><option value="@cf/black-forest-labs/flux-1-schnell">Flux-1-Schnell 精绘版（极速写实 · 免费）</option></select></div>
+              <div class="ai-img-ctrl hidden" id="orImgKeyWrap" style="flex:1.2;"><label>OpenRouter API Key（仅存本机）</label><input type="password" id="orImgApiKey" class="ai-img-input" placeholder="sk-or-v1-..." /></div>
+              <div class="ai-img-ctrl hidden" id="orImgModelWrap" style="flex:1.2;"><label>OpenRouter 模型 ID（支持手填）</label><select id="orImgModel" class="mini-select"><option value="black-forest-labs/flux.2-pro">FLUX.2 Pro (高画质摄影 · 推荐)</option><option value="bytedance-seed/seedream-4.5">字节 Seedream 4.5 (中文理解极强)</option><option value="black-forest-labs/flux.2-flex">FLUX.2 Flex (精准构图)</option><option value="sourceful/riverflow-v2-pro">Riverflow Pro (杂志视觉)</option></select></div>
+            </div>
+          </div>
+        </details></div>
+      <div class="modal-footer"><span style="margin-right:auto;font-size:11.5px;color:var(--muted);">生成由 Cloudflare Workers AI 免费提供 · 插入后支持 Ctrl+Z 撤销</span><button id="aiImgDoneBtn" class="btn">关闭</button></div>
+    </div>
+  </div>
+  <script src="db.js"></script>
+  <script src="themes.js"></script>
+  <script src="app.js"></script>
+  <script src="p1-features.js"></script>
+</body>
+</html>
