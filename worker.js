@@ -1,11 +1,3 @@
-import indexHtml from "./index.html";
-import styleCss from "./style.css";
-import dbJs from "./db.js";
-import themesJs from "./themes.js";
-import appJs from "./app.js";
-import p1Js from "./p1-features.js";
-import faviconSvg from "./favicon.svg";
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname;
@@ -181,12 +173,6 @@ Rules: 100% pure English only, main subject centered, no text, no letters, no wa
       }
     }
 
-    if (p === "/style.css") return new Response(styleCss, { headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-cache" } });
-    if (p === "/db.js") return new Response(dbJs, { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
-    if (p === "/themes.js") return new Response(themesJs, { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
-    if (p === "/app.js") return new Response(appJs, { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
-    if (p === "/p1-features.js") return new Response(p1Js, { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
-    if (p === "/favicon.svg") return new Response(faviconSvg, { headers: { "Content-Type": "image/svg+xml; charset=utf-8" } });
-    return new Response(indexHtml, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
+    return env.ASSETS.fetch(request);
   }
 };
