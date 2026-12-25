@@ -415,3 +415,38 @@ body.dark-mode .brand{color:#ffffff}
 .brand-svg{display:block;width:90px;height:36px;object-fit:contain}
 body.dark-mode .brand{background:#161B26;color:#ffffff}
 @media(max-width:720px){.brand{padding:3px 6px;margin-right:8px}.brand-svg{width:70px;height:28px}}
+
+/* 导航和模板面板，不影响复制到公众号的内容 */
+.topbar .brand{margin-right:6px}
+.brand-svg path{stroke:currentColor;stroke-width:5;stroke-linejoin:round}
+.panel-tip{font-size:12px;line-height:1.6;padding:9px 12px 6px}
+.tpl-name{font-size:12.5px;font-weight:600;color:var(--text);margin-bottom:8px}
+.theme-load-note{grid-column:1/-1;font-size:13px;line-height:1.6;color:var(--muted);padding:10px;background:var(--surface-2);border-radius:6px}
+.section-head-row button:disabled{opacity:.5;cursor:default}
+.ed-theme-card:focus-visible,.ptab:focus-visible,.fmt-btn:focus-visible,.topbar button:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+.topbar-center{min-width:0;flex-shrink:1}
+.topbar .stat-pill{min-width:0;flex-shrink:1;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:901px) and (max-width:1120px){
+  .topbar{padding-inline:8px}
+  .topbar-left,.topbar-right{gap:5px}
+  .topbar .plat-btn,.topbar .mode-btn,.topbar .btn:not(.icon-btn){padding-inline:6px}
+  .topbar .stat-pill{display:none}
+  .topbar .save-status{display:inline}
+}
+@media(min-width:901px) and (max-width:1000px){
+  .topbar-center{display:none}
+  .topbar .brand{margin:0;padding:3px 5px}
+  .brand-svg{width:80px;height:32px}
+}
+@media(max-width:900px){
+  .topbar .brand{margin:0}
+  .format-bar .fmt-btn{min-height:34px;min-width:34px;flex-shrink:0}
+  .format-bar{padding-right:32px}
+}
+@media(max-width:380px){
+  .topbar{padding-inline:7px;gap:4px}
+  .topbar-right{gap:4px}
+  .topbar .btn:not(.icon-btn){padding-inline:6px}
+  .topbar .brand{padding:3px 4px}
+  .brand-svg{width:65px;height:26px}
+}
