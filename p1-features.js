@@ -704,6 +704,7 @@
           <div class="pic-actions">
             <input hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif">
             <button class="btn pic-file">本地图片</button>
+            <button class="btn pic-stock">免费图库</button>
             <button class="btn pic-gen">生成预览</button>
             <button class="btn primary pic-insert">插入正文</button>
           </div>
@@ -753,6 +754,7 @@
         }catch(err){item.message='未能载入图片：'+err.message+(item.url?'，已保留上次预览。':'');}
         finally{item.busy=false;if(session===ctx)drawPictures();}
       }
+      find('.pic-stock').onclick=()=>openStock(url=>prepare(async()=>url));
       gen.onclick=()=>{
         if(!item.prompt.trim()){prompt.focus();note.textContent='请先填写画面描述';return;}
         prepare(()=>generateImageViaProvider({prompt:item.en || item.prompt,style:imageStyle(),ratio:aiImgRatio.value,title:C.articleTitle.value}));
@@ -795,6 +797,7 @@
     ctx.pending=true;drawPictures();setAiImgStatus('正在分析文章，稍后可逐张预览…');
     try{
       const count=Number(aiImgCount.value);
+      if(cloudBlocked() || imgProviderSelect.value==='sana')throw Error('local');
       const resp=await fetch('/api/image-plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:C.articleTitle.value,paragraphs,count,style:imageStyle(),ratio:aiImgRatio.value,themeName:window.FolioThemes?.getThemeById(C.state.themeId)?.name})});
       const data=await resp.json();
       if(session!==ctx)return;
@@ -806,11 +809,20 @@
       }
       if(!resp.ok||!plans.length)throw Error(data.error||'没有合适的推荐位置，请试试单段配图。');
       ctx.plans=plans.slice(0,count);ctx.mode='all';setAiImgStatus('已找到 '+ctx.plans.length+' 处配图位置，可调整段落或上传本地图。');
-    }catch(e){if(session===ctx)setAiImgStatus('推荐失败：'+e.message,true);}
+    }catch(e){
+      if(session!==ctx)return;
+      if(quotaError(e.message))rememberLimit();
+      const total=Math.min(Number(aiImgCount.value),paragraphs.length);
+      ctx.plans=Array.from({length:total},(_,i)=>{
+        const b=paragraphs[Math.floor((i+.5)*paragraphs.length/total)];
+        return {target:nodes[b.idx],prompt:b.text,reason:'本地选段 · 可修改描述或选用图库'};
+      });
+      ctx.mode='all';setAiImgStatus('已按段落分布在本地选出 '+total+' 处位置，未使用 AI 推荐。');
+    }
     finally{ctx.pending=false;if(session===ctx)drawPictures();}
   };
   document.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!aiImgModal.classList.contains('hidden'))closeAiImgModal();
+    if(event.key==='Escape'&&!stock.open&&!aiImgModal.classList.contains('hidden'))closeAiImgModal();
   });
 
   function setAiImgStatus(msg, isErr = false) {
@@ -850,7 +862,8 @@
     aiImgCoverPane?.classList.toggle('hidden', tab === 'inline');
     document.getElementById('coverAiBox')?.classList.toggle('hidden', tab !== 'cover-ai');
     document.getElementById('coverTypoBox')?.classList.toggle('hidden', tab !== 'cover-typo');
-    document.getElementById('orImgEngineDetails').parentElement.hidden = tab === 'cover-typo';
+    document.getElementById('picRoute').hidden = tab === 'cover-typo';
+    syncImgProviderFields();
     if (tab === 'cover-typo' && typeof renderTypoCoverPreviews === 'function') renderTypoCoverPreviews();
   });
   const aiCoverStyle = document.getElementById('aiCoverStyle');
@@ -904,25 +917,31 @@
     const themeObj = window.FolioThemes?.getThemeById?.(C.state.themeId);
     const themeName = themeObj ? (themeObj.name + ' (' + themeObj.en + ')') : '极简留白';
     const chosenStyle = aiCoverStyle?.value === 'auto' ? ('匹配「' + themeName + '」杂志封面美学，主体居中、构图克制高级、无任何文字') : aiCoverStyle.value;
-    btnGenCover.disabled = true;
+    btnGenCover.disabled = true;coverStock.disabled=true;imgProviderSelect.disabled=true;
     try {
       let promptEn = '';
       const manualPrompt = (aiCoverPromptInput?.value || '').trim();
-      if (manualPrompt) { setAiCoverStatus('正在按你的画面描述生成公众号封面（约 5~10 秒）...'); promptEn = manualPrompt; }
-      else {
+      if (manualPrompt) { setAiCoverStatus('正在生成封面…'); promptEn = manualPrompt; }
+      else if(cloudBlocked() || imgProviderSelect.value==='sana'){
+        promptEn=title || snippet.slice(0,120);
+      } else try {
         setAiCoverStatus('正在根据文章标题与正文构思封面画面...');
         const pResp = await fetch('/api/cover-prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, snippet, style: chosenStyle, themeName }) });
         const pData = await pResp.json();
         if (!pResp.ok || !pData.promptEn) throw new Error(pData.error || ('HTTP ' + pResp.status));
         if (aiCoverPromptInput && pData.promptZh) aiCoverPromptInput.value = pData.promptZh;
         promptEn = pData.promptEn;
-        setAiCoverStatus('画面构思完成，正在使用 ' + ((document.getElementById('imgProviderSelect')?.value === 'openrouter') ? (document.getElementById('orImgModel')?.selectedOptions?.[0]?.text || 'OpenRouter') : (document.getElementById('builtinImgModel')?.selectedOptions?.[0]?.text?.split('（')[0] || 'Leonardo Lucid Origin')) + ' 生成高清封面（约 5~10 秒）...');
+      } catch(err) {
+        if(quotaError(err.message))rememberLimit();
+        promptEn=title || snippet.slice(0,120);
       }
+      if(!manualPrompt && !aiCoverPromptInput.value)aiCoverPromptInput.value=promptEn;
+      setAiCoverStatus('正在准备封面…');
       lastCoverRawDataUrl = await generateImageViaProvider({ prompt: promptEn, style: chosenStyle, ratio: '2.35:1', title });
       await renderCoverPreviews();
       setAiCoverStatus('✅ 公众号封面已生成！已自动裁切为标准 900×383 (2.35:1) 与 1:1 方图，可直接点击下载并拖入公众号后台。');
     } catch (err) { setAiCoverStatus('封面生成失败：' + err.message, true); }
-    finally { btnGenCover.disabled = false; }
+    finally { btnGenCover.disabled = false;coverStock.disabled=false;imgProviderSelect.disabled=false; }
   });
 
   const imgProviderSelect = document.getElementById('imgProviderSelect');
@@ -930,9 +949,106 @@
   const orImgModel = document.getElementById('orImgModel');
   orImgApiKey?.addEventListener('change', () => { try { localStorage.setItem('folio_openrouter_key', orImgApiKey.value.trim()); } catch {} });
   orImgModel?.addEventListener('change', () => { try { localStorage.setItem('folio_openrouter_img_model', orImgModel.value.trim()); } catch {} });
+  const stock=document.getElementById('picStock');
+  const stockForm=document.getElementById('stockForm');
+  const grid=document.getElementById('stockGrid');
+  const stockStatus=document.getElementById('stockStatus');
+  const coverStock=document.getElementById('coverStock');
+  let stockAction, pendingStock, nextImage=0;
+  const quotaError=msg=>/\b4006\b|daily free allocation|neurons.*exhausted/i.test(String(msg));
+  const cloudBlocked=()=>sessionStorage.getItem('folioLimitDay')===new Date().toISOString().slice(0,10);
+  function rememberLimit(){
+    sessionStorage.setItem('folioLimitDay',new Date().toISOString().slice(0,10));
+    syncImgProviderFields();
+  }
+  async function imageData(url,signal){
+    const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(res.status===429)throw Error('服务繁忙，请稍后重试或使用免费图库。');
+    if(!res.ok || !/^image\/(jpeg|png|webp|gif)\b/i.test(res.headers.get('Content-Type')))throw Error('图片不可用，请换一张或稍后重试。');
+    const blob=await res.blob();
+    if(blob.size>10*1024*1024)throw Error('图片过大，请换一张。');
+    return new Promise((ok,fail)=>{
+      const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(Error('读取图片失败'));reader.readAsDataURL(blob);
+    });
+  }
+  async function sanaImage(prompt,style,ratio){
+    const left=Math.ceil((nextImage-Date.now())/1000);
+    if(left>0)throw Error('请在 '+left+' 秒后再试，或使用免费图库。');
+    const desc=Array.from(prompt.trim()).slice(0,350).join('');
+    const scene=desc+', '+style+', no text, no watermark';
+    if(!confirm('使用免费的 Pollinations SANA？画面描述将出现在第三方请求网址中，请勿发送私密内容。\n\n'+scene))throw Error('已取消外部生图，可选免费图库。');
+    const [width,height]=({'1:1':[768,768],'4:3':[768,576],'2.35:1':[768,327]})[ratio] || [768,432];
+    nextImage=Date.now()+45000;
+    const path=encodeURIComponent(scene);
+    const url='https://image.pollinations.ai/prompt/'+path+'?width='+width+'&height='+height+'&seed='+Math.floor(Math.random()*1000000);
+    try{return await imageData(url,AbortSignal.timeout(90000));}
+    catch(e){throw Error('SANA 暂时不可用，请稍后重试或使用免费图库。');}
+  }
+  function openStock(action){
+    stockAction=action;stock.showModal();stockForm.querySelector('input').focus();
+  }
+  document.getElementById('stockClose').onclick=()=>stock.close();
+  stock.onclose=()=>{pendingStock?.abort();pendingStock=null;stockAction=null;stockStatus.textContent='';};
+  coverStock.onclick=()=>openStock(async url=>{
+    lastCoverRawDataUrl=url;
+    await renderCoverPreviews();setAiCoverStatus('已用图库图片制作两种尺寸。');
+  });
+  function stockRequest(){
+    pendingStock?.abort();
+    pendingStock=new AbortController();
+    return AbortSignal.any([pendingStock.signal,AbortSignal.timeout(25000)]);
+  }
+  function stockCard(result){
+    const card=document.createElement('div');
+    const link=document.createElement('a');
+    link.href=result.foreign_landing_url;link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent=(result.license || '').toUpperCase()+' · '+(result.creator || '查看来源');
+    const button=document.createElement('button');
+    const img=new Image();img.alt=result.title || '图库图片';img.loading='lazy';img.referrerPolicy='no-referrer';
+    img.src=result.thumbnail;
+    button.append(img,document.createTextNode('选用此图'));card.append(button,link);grid.append(card);
+    button.onclick=async()=>{
+      const signal=stockRequest(),action=stockAction;
+      stockStatus.textContent='正在读取图片…';
+      try{
+        let url;
+        try{url=await imageData(result.url,signal);}
+        catch(e){
+          if(signal.aborted)throw e;
+          if(!confirm('原图无法读取，改用较低分辨率的预览图吗？')){stockStatus.textContent='';return;}
+          url=await imageData(result.thumbnail,signal);
+        }
+        if(!signal.aborted && stock.open){await action(url);if(!signal.aborted)stock.close();}
+      }catch(e){if(signal.reason?.name!=='AbortError')stockStatus.textContent='无法载入，请换一张，或从来源页下载后上传。';}
+    };
+  }
+  stockForm.onsubmit=async event=>{
+    event.preventDefault();
+    const q=stockForm.querySelector('input').value.trim();
+    if(!q)return;
+    const signal=stockRequest();
+    grid.replaceChildren();stockStatus.textContent='正在搜索…';
+    try{
+      const res=await fetch('https://api.openverse.org/v1/images/?'+new URLSearchParams({q,license:'cc0,pdm',page_size:'12'}),{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!res.ok)throw Error();
+      const data=await res.json();
+      if(signal.aborted)return;
+      for(const r of data.results){
+        if(!['cc0','pdm'].includes(r.license)||![r.url,r.thumbnail,r.foreign_landing_url].every(u=>/^https:\/\//i.test(u)))continue;
+        stockCard(r);
+      }
+      stockStatus.textContent=grid.childElementCount?'点击图片预览，点击作者查看来源。':'没有找到图片，试试更短的词或英文。';
+    }catch(e){if(signal.reason?.name!=='AbortError')stockStatus.textContent='图库暂时不可用，请稍后重试或上传本地图片。';}
+  };
+
   const builtinImgModel = document.getElementById('builtinImgModel');
   function syncImgProviderFields() {
-    const isOr = (imgProviderSelect?.value || 'builtin') === 'openrouter';
+    const mode=imgProviderSelect.value;
+    const isOr=mode==='openrouter';
+    const settings=document.getElementById('orImgEngineDetails');
+    settings.parentElement.hidden=mode==='sana'||document.getElementById('picRoute').hidden;
+    if(isOr && !orImgApiKey.value)settings.open=true;
+    document.getElementById('routeHint').textContent=mode==='sana'?'免密钥 · 每个 IP 每 45 秒一张。画面描述通过网址发送，请勿填写隐私信息。':isOr?'使用你的 OpenRouter 密钥，可能产生费用。':cloudBlocked()?'Cloudflare 今日额度已用完，可用免费图库或 SANA。':mode==='builtin'?'所有内置模型共享每日额度。':'优先使用 Cloudflare，额度不足时询问是否切换到 SANA。';
     document.getElementById('builtinImgModelWrap')?.classList.toggle('hidden', isOr);
     document.getElementById('orImgKeyWrap')?.classList.toggle('hidden', !isOr);
     document.getElementById('orImgModelWrap')?.classList.toggle('hidden', !isOr);
@@ -942,7 +1058,10 @@
   syncImgProviderFields();
   imgProviderSelect?.addEventListener('change', () => { try { localStorage.setItem('folio_img_provider', imgProviderSelect.value); } catch {} syncImgProviderFields(); });
   async function generateImageViaProvider({ prompt, style = '', ratio = '16:9', title = '' }) {
-    const prov = imgProviderSelect?.value || 'builtin';
+    const prov = imgProviderSelect.value;
+    const fallback=()=>sanaImage(prompt,style,ratio);
+    if(prov==='sana')return fallback();
+    if(prov==='auto' && cloudBlocked())return fallback();
     if (prov === 'openrouter') {
       const key = (orImgApiKey?.value || localStorage.getItem('folio_openrouter_key') || '').trim();
       const modelId = (orImgModel?.value || 'black-forest-labs/flux.2-pro').trim();
@@ -966,7 +1085,14 @@
     const freeModel = document.getElementById('builtinImgModel')?.value || '@cf/leonardo/lucid-origin';
     const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, style, ratio, title, model: freeModel }) });
     const data = await resp.json();
-    if (!resp.ok || !data.dataUrl) throw new Error(data.error || ('HTTP ' + resp.status));
+    if (!resp.ok || !data.dataUrl) {
+      if(quotaError(data.error)){
+        rememberLimit();
+        if(prov==='auto')return fallback();
+        throw Error('今日额度用完，请切换到 Pollinations 或使用免费图库。');
+      }
+      throw new Error(data.error || ('HTTP ' + resp.status));
+    }
     return data.dataUrl;
   }
   const coverTypoBox = document.getElementById('coverTypoBox');
