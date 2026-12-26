@@ -166,20 +166,33 @@
       )) return;
       const weights = Array.from(rows[0].children, c => Number(getComputedStyle(c).flexGrow));
       const sum = weights.reduce((a,b) => a+b, 0);
+      // Flex padding belongs to the row. Distribute only the inner space by weight.
+      const first = getComputedStyle(rows[0]);
+      const left = parseFloat(first.paddingLeft);
+      const right = parseFloat(first.paddingRight);
+      const rowWidth = rows[0].getBoundingClientRect().width;
+      const widths = weights.map((weight, i) => {
+        const edge = (i === 0 ? left : 0) + (i === count - 1 ? right : 0);
+        const ratio = weight / sum;
+        const fraction = rowWidth > left + right ? (edge + ratio * (rowWidth - left - right)) / rowWidth : ratio;
+        return (100 * fraction).toFixed(3) + '%';
+      });
       const table = document.createElement('table');
-      table.style.cssText = 'width:100%;table-layout:fixed;border-collapse:collapse;border-spacing:0;margin:0';
+      table.style.cssText = 'width:100%;table-layout:fixed;border-collapse:collapse;border-spacing:0;margin:0;border:none';
       const tbody = table.createTBody();
       Array.from(out.children).forEach(row => {
         const tr = tbody.insertRow();
         const style = row.style;
         Array.from(row.children).forEach((span, i) => {
           const td = tr.insertCell();
-          const width = (100 * weights[i] / sum).toFixed(3) + '%';
+          const width = widths[i];
           td.setAttribute('width', width);
-          td.style.cssText = 'box-sizing:border-box;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;width:' + width;
+          td.style.cssText = 'border:none;box-sizing:border-box;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;width:' + width;
           for (const key of ['padding','borderBottom','borderTop','backgroundColor','textAlign','lineHeight','fontSize','color','fontWeight']) {
-            td.style[key] = style[key];
+            if (style[key]) td.style[key] = style[key];
           }
+          if (i > 0) td.style.paddingLeft = '0px';
+          if (i < count - 1) td.style.paddingRight = '0px';
           span.style.display = 'inline';
           td.appendChild(span);
         });
