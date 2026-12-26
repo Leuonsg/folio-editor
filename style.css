@@ -638,3 +638,31 @@ body.mode-dual .split-resizer:hover{background:var(--ui-accent)}
 @media(max-width:355px){
   .topbar #btnAiLayout .ic,.topbar #btnCopyWechat .ic{display:none}
 }
+
+/* Keep the AI dialog's actions reachable even on short laptop screens. */
+#aiModal .ai-modal-box{
+  max-height:calc(100vh - 24px);
+  max-height:calc(100dvh - 24px);
+}
+#aiModal :is(.modal-header,.modal-footer){flex:none}
+#aiModal .ai-body{
+  min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-gutter:stable;scroll-padding-block:12px;
+}
+#aiModal .ai-body > *{flex:none}
+#aiModal :is(.ai-field,.ai-row,select,input){min-width:0;max-width:100%}
+#aiModal .ai-status{overflow-wrap:anywhere}
+@media(max-height:800px){
+  #aiModal .ai-body{padding:12px 16px;gap:10px}
+  #aiModal :is(.modal-header,.modal-footer){padding:10px 16px}
+  #aiModal #aiSourceText{height:clamp(90px,17vh,135px)}
+}
+@media(max-width:580px){
+  #aiModal .ai-row{flex-direction:column;gap:8px}
+  #aiModal .ai-checks-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #aiModal .ai-body{padding-inline:12px}
+}
+@media(max-height:260px){
+  #aiModal .ai-modal-box{overflow-y:auto}
+  #aiModal .ai-body{flex:none;overflow:visible}
+}
