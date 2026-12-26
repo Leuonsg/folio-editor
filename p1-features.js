@@ -283,20 +283,163 @@
     folderFilterSelect.innerHTML = '<option value="">全部文件夹</option>' + folders.map((f) => '<option value="' + f.id + '">' + f.name + '</option>').join('');
     folderFilterSelect.value = prev;
   }
+  const bulk = document.createElement('div');
+  bulk.id = 'draftBulk';
+  draftsList.before(bulk);
+  const bulkCSS = document.createElement('style');
+  bulkCSS.textContent = `
+    #draftBulk{padding:9px 13px;border-block:1px solid var(--ui-line);display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--ui-dim);background:var(--ui-soft)}
+    #draftBulk button{font:inherit;cursor:pointer;border:0;background:transparent;color:var(--ui-accent);padding:4px 0}
+    #draftBulk button.danger{color:#c13f35}
+    .dark-mode #draftBulk button.danger{color:#ffa394}
+    #draftBulk button:disabled{opacity:.45;cursor:default}
+    #draftBulk label{display:flex;align-items:center;gap:4px;cursor:pointer}
+    #draftBulk input,.draft-pick{accent-color:var(--ui-accent);width:15px;height:15px}
+    #draftBulk .bulk-row{display:flex;align-items:center;gap:12px;width:100%}
+    #draftsList .draft-card{flex:none;position:relative}
+    #draftsList .picking{padding-left:38px}
+    #draftsList .picking .draft-actions{display:none}
+    #draftsList .picking:has(:checked){background:var(--ui-tint);border-color:var(--ui-accent)}
+    #draftsList .picking:has(:disabled){opacity:.6;cursor:default}
+    .draft-pick{position:absolute;left:12px;top:14px}
+    #draftsDrawer .drawer-panel{overflow-y:auto}
+    #draftsDrawer .drawer-panel>*:not(.drafts-list){flex:none}
+    #draftsList{min-height:90px}
+    #draftsDrawer :is(.drawer-search,.mini-select){min-width:0}
+  `;
+  document.head.append(bulkCSS);
+  let picking=false, protectStars=true, listGeneration=0, cleaning=false;
+  const chosen=new Set();
+  // Validate the snapshot and apply the whole selection in one transaction.
+  async function changeDrafts(rows, action) {
+    const db=await window.FolioDB.openDB();
+    const active=C.getActiveArticle();
+    const switching=action==='trash' && rows.some(a=>a.id===active?.id);
+    const targets=new Map(rows.map(a=>[a.id,a]));
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['articles','meta'],'readwrite');
+      const store=tx.objectStore('articles');
+      let next=null;
+      tx.onabort=()=>reject(tx.error || Error('草稿状态已变化，请重新选择'));
+      tx.oncomplete=()=>resolve(next);
+      const request=store.openCursor();
+      request.onsuccess=()=>{
+        const cursor=request.result;
+        if(!cursor){
+          if(targets.size){tx.abort();return;}
+          if(switching){
+            if(!next){
+              next={id:window.FolioDB.genId('art'),title:'未命名文章',html:'<p><br></p>',state:C.createDefaultState(),history:[],folderId:'',starred:false,trashed:false,rev:1,createdAt:Date.now(),updatedAt:Date.now()};
+              store.add(next);
+            }
+            tx.objectStore('meta').put({key:'activeArticleId',value:next.id});
+          }
+          return;
+        }
+        const a=cursor.value;
+        const before=targets.get(a.id);
+        if(before){
+          if(before.rev!==a.rev || !!a.trashed!==(action!=='trash') || !!a.starred!==!!before.starred){tx.abort();return;}
+          targets.delete(a.id);
+          if(action==='purge')cursor.delete();
+          else cursor.update({...a,trashed:action==='trash',rev:(a.rev||0)+1,updatedAt:Date.now()});
+        }else if(switching && !a.trashed && (!next || a.updatedAt>next.updatedAt))next=a;
+        cursor.continue();
+      };
+    });
+  }
+  async function cleanDrafts(rows,action) {
+    if(cleaning || !rows.length)return;
+    const active=C.getActiveArticle();
+    const switching=action==='trash' && rows.some(a=>a.id===active?.id);
+    const count=rows.length+' 篇草稿';
+    const stars=rows.filter(a=>a.starred).length;
+    const info=(stars?'（含 '+stars+' 篇收藏）':'')+(switching?'，包括当前打开的文章':'');
+    if(action==='purge'){
+      if(!confirm('确定永久删除回收站中的 '+count+info+'？此操作无法撤销。'))return;
+      if(prompt('再次确认：输入“删除”以永久删除这 '+count+'。')!=='删除')return;
+    }else if(action==='trash' && !confirm('将 '+count+info+'移入回收站？之后可恢复。'))return;
+    cleaning=true;
+    const panel=draftsDrawer.querySelector('.drawer-panel');
+    panel.inert=true;
+    try{
+      if(switching){
+        const current=await window.FolioDB.getArticle(active.id);
+        const before=rows.find(a=>a.id===active.id);
+        if(!current || current.trashed || current.rev!==before.rev || !!current.starred!==!!before.starred)
+          throw Error('草稿状态已变化，请重新选择');
+        await C.persistNow();
+        const saved=C.getActiveArticle();
+        if(saved.id!==active.id || saved.rev===active.rev || saved.html!==C.editor.innerHTML)throw Error('请先保存当前文章');
+        rows=rows.map(a=>a.id===saved.id?saved:a);
+      }
+      const next=await changeDrafts(rows,action);
+      if(next){C.loadArticleRecord(next);}
+      picking=false;protectStars=true;
+      C.showToast(({trash:'已移入回收站',restore:'已恢复',purge:'已永久删除'})[action]+' · '+count);
+    }catch(e){C.showToast('清理未完成，'+(e.message || '请重试'));}
+    finally{cleaning=false;panel.inert=false;await renderDraftsList();}
+  }
+  function drawBulk(list){
+    const trash=draftFilter==='trash';
+    const filtered=!!(draftSearchInput.value.trim() || activeFolderId || draftFilter==='starred');
+    const eligible=list.filter(a=>!protectStars || !a.starred);
+    const selected=eligible.filter(a=>chosen.has(a.id));
+    bulk.replaceChildren();
+    function button(parent,label,fn,danger=false,disabled=false){
+      const b=document.createElement('button');
+      b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=fn;
+      if(danger)b.className='danger';
+      parent.append(b);
+    }
+    function check(label,value,fn){
+      const l=document.createElement('label'),box=document.createElement('input');
+      box.type='checkbox';box.checked=value;box.onchange=()=>fn(box.checked);
+      l.append(box,label);bulk.append(l);return box;
+    }
+    if(picking){
+      const all=check('全选',eligible.length>0 && selected.length===eligible.length,on=>{
+        chosen.clear();if(on)eligible.forEach(a=>chosen.add(a.id));sync();
+      });
+      all.indeterminate=selected.length>0 && selected.length<eligible.length;
+      all.disabled=!eligible.length;
+    }else bulk.append('共 '+list.length+' 篇');
+    check('保留收藏',protectStars,on=>{protectStars=on;list.forEach(a=>{if(on && a.starred)chosen.delete(a.id)});sync();});
+    const space=document.createElement('span');space.style.flex='1';bulk.append(space);
+    button(bulk,picking?'取消':'批量管理',()=>{picking=!picking;renderDraftsList();},false,!list.length&&!picking);
+    const act=trash?'purge':'trash';
+    if(!picking){
+      button(bulk,filtered?'清空筛选结果':trash?'清空回收站':'清空草稿',()=>cleanDrafts(eligible,act),true,!eligible.length);
+    }else{
+      const row=document.createElement('div');row.className='bulk-row';row.append('已选 '+selected.length+' 篇');bulk.append(row);
+      if(trash)button(row,'恢复所选',()=>cleanDrafts(selected,'restore'),false,!selected.length);
+      button(row,trash?'永久删除':'移入回收站',()=>cleanDrafts(selected,act),true,!selected.length);
+    }
+    function sync(){
+      draftsList.querySelectorAll('.draft-pick').forEach((box,i)=>{
+        box.disabled=protectStars && !!list[i].starred;box.checked=chosen.has(list[i].id);
+      });
+      drawBulk(list);
+    }
+  }
+
   async function renderDraftsList() {
+    const gen=++listGeneration;
+    chosen.clear();bulk.replaceChildren();draftsList.replaceChildren();
     if (!window.FolioDB || !draftsList) return;
     await renderFolderOptions();
     const all = await window.FolioDB.getAllArticles();
+    if(gen!==listGeneration)return;
     const q = (draftSearchInput?.value || '').trim().toLowerCase(), cur = C.getActiveArticle();
     const list = all.filter((a) => {
-      if (draftFilter === 'trash') return !!a.trashed;
-      if (a.trashed) return false;
+      if ((draftFilter === 'trash') !== !!a.trashed) return false;
       if (draftFilter === 'starred' && !a.starred) return false;
       if (activeFolderId && a.folderId !== activeFolderId) return false;
       if (q) { const plain = (a.html || '').replace(/<[^>]+>/g, ' ').toLowerCase(); return (a.title || '').toLowerCase().includes(q) || plain.includes(q); }
       return true;
     });
     if (draftsBadge) draftsBadge.textContent = String(all.filter((a) => !a.trashed).length);
+    drawBulk(list);
     draftsList.innerHTML = '';
     if (!list.length) { draftsList.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:28px;font-size:12px;">暂无符合条件的草稿</p>'; return; }
     list.forEach((a) => {
@@ -307,24 +450,26 @@
       const card = document.createElement('div');
       card.className = 'draft-card' + (cur && cur.id === a.id ? ' active' : '');
       card.innerHTML = '<div class="draft-title"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (a.starred ? '⭐ ' : '') + (a.title || '未命名文章').replace(/</g, '&lt;') + '</span><span style="font-size:10px;padding:1px 6px;border-radius:4px;background:#e2e8f0;color:#475569;flex-shrink:0;">' + platTag + '</span></div><div class="draft-snippet">' + (plain || '（空白正文）').slice(0, 48).replace(/</g, '&lt;') + '</div><div class="draft-meta"><span>正文 ' + words + ' 字 · 标题 ' + titleWords + ' 字</span><span>' + timeStr + '</span></div><div class="draft-actions">' + (a.trashed ? '<button data-dact="restore">↩️ 恢复</button><button data-dact="purge" style="color:#dc2626;">彻底删除</button>' : '<button data-dact="star">' + (a.starred ? '取消收藏' : '⭐ 收藏') + '</button><button data-dact="rename">重命名</button><button data-dact="dup">复制</button><button data-dact="trash" style="color:#dc2626;">删除</button>') + '</div>';
+      if(picking){
+        const box=document.createElement('input');box.type='checkbox';box.className='draft-pick';
+        box.setAttribute('aria-label','选择 '+(a.title||'未命名文章'));
+        box.disabled=protectStars && !!a.starred;
+        card.classList.add('picking');card.prepend(box);
+        box.onchange=()=>{if(box.checked)chosen.add(a.id);else chosen.delete(a.id);drawBulk(list);};
+        card.onclick=e=>{if(e.target!==box && !box.disabled)box.click();};
+        draftsList.append(card);return;
+      }
       card.addEventListener('click', async (e) => {
         const actBtn = e.target.closest('button[data-dact]');
         if (actBtn) {
           e.stopPropagation();
           const act = actBtn.dataset.dact;
-          if (act === 'star') { a.starred = !a.starred; await window.FolioDB.saveArticle(a); renderDraftsList(); }
+          if (act === 'star') { a.starred = !a.starred; if(cur?.id===a.id){cur.starred=a.starred;await C.persistNow();}else await window.FolioDB.saveArticle(a); renderDraftsList(); }
           else if (act === 'rename') { const next = prompt('请输入新文章标题：', a.title || ''); if (next !== null && next.trim()) { a.title = next.trim(); await window.FolioDB.saveArticle(a); if (cur && cur.id === a.id) { C.articleTitle.value = a.title; C.syncTitleHeight(); } renderDraftsList(); } }
           else if (act === 'dup') { await C.persistNow(); const copy = await window.FolioDB.saveArticle({ ...a, id: window.FolioDB.genId('art'), title: (a.title || '未命名文章') + ' (副本)', createdAt: Date.now(), rev: 0 }); C.loadArticleRecord(copy); renderDraftsList(); C.showToast('📋 已复制为新文章'); }
-          else if (act === 'trash') {
-            await C.persistNow(); a.trashed = true; await window.FolioDB.saveArticle(a);
-            if (cur && cur.id === a.id) {
-              const rem = (await window.FolioDB.getAllArticles()).filter((x) => !x.trashed);
-              if (rem.length) C.loadArticleRecord(rem[0]);
-              else { const fresh = await window.FolioDB.saveArticle({ id: window.FolioDB.genId('art'), title: '未命名文章', html: '<p>在这里开始写作...</p>', state: C.createDefaultState(), platformConfigs: { wechat: { rasterIdx: [] }, toutiao: { rasterIdx: [] } }, history: [], folderId: '', starred: false, trashed: false }); C.loadArticleRecord(fresh); }
-            }
-            renderDraftsList(); C.showToast('🗑️ 已移入回收站（可随时恢复）');
-          } else if (act === 'restore') { a.trashed = false; await window.FolioDB.saveArticle(a); renderDraftsList(); C.showToast('↩️ 已从回收站恢复文章'); }
-          else if (act === 'purge') { await window.FolioDB.deleteArticlePermanent(a.id); renderDraftsList(); C.showToast('已彻底删除'); }
+          else if (act === 'trash' || act === 'purge') await cleanDrafts([a],act);
+          else if (act === 'restore') { a.trashed = false; await window.FolioDB.saveArticle(a); renderDraftsList(); C.showToast('↩️ 已从回收站恢复文章'); }
+
           return;
         }
         if (a.trashed) return;
@@ -335,7 +480,7 @@
       draftsList.appendChild(card);
     });
   }
-  document.getElementById('btnDrafts')?.addEventListener('click', () => { draftsDrawer?.classList.remove('hidden'); renderDraftsList(); });
+  document.getElementById('btnDrafts')?.addEventListener('click', () => { picking=false; protectStars=true; draftsDrawer?.classList.remove('hidden'); renderDraftsList(); });
   document.getElementById('draftsClose')?.addEventListener('click', () => draftsDrawer?.classList.add('hidden'));
   document.getElementById('draftsBackdrop')?.addEventListener('click', () => draftsDrawer?.classList.add('hidden'));
   draftSearchInput?.addEventListener('input', renderDraftsList);
