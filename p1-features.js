@@ -288,6 +288,14 @@
   draftsList.before(bulk);
   const bulkCSS = document.createElement('style');
   bulkCSS.textContent = `
+    #confirmDraftChange{margin:auto;width:min(390px,92vw);max-height:92dvh;overflow:auto;border:1px solid var(--ui-line);border-radius:15px;padding:22px;background:var(--surface);color:var(--ui-ink);box-shadow:0 14px 50px #12242124}
+    #confirmDraftChange::backdrop{background:rgba(13,25,31,.42)}
+    #confirmDraftChange p{font-size:14px;line-height:1.7;margin:12px 0}
+    #confirmDraftChange label{font-size:13px}
+    #confirmDraftChange input{display:block;width:100%;margin-top:6px;padding:9px;border:1px solid var(--ui-line);border-radius:8px;background:var(--ui-soft);color:var(--ui-ink)}
+    #confirmDraftChange .draft-confirm{color:white;background:#b53730;border:0}
+    #confirmDraftChange .draft-confirm:disabled{opacity:.45;cursor:not-allowed}
+    #draftBulk .bulk-row button.danger{background:#b53730;color:white;border-radius:7px;padding:7px 12px;margin-left:auto}
     #draftBulk{padding:9px 13px;border-block:1px solid var(--ui-line);display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--ui-dim);background:var(--ui-soft)}
     #draftBulk button{font:inherit;cursor:pointer;border:0;background:transparent;color:var(--ui-accent);padding:4px 0}
     #draftBulk button.danger{color:#c13f35}
@@ -348,6 +356,47 @@
       };
     });
   }
+  const cleanupNote=document.createElement('div');
+  cleanupNote.setAttribute('role','status');
+  cleanupNote.style.cssText='font-size:13px;padding:10px 14px;color:var(--ui-ink);background:var(--ui-tint)';
+  cleanupNote.hidden=true;
+  bulk.after(cleanupNote);
+  function reportCleanup(text){
+    cleanupNote.textContent=text;
+    cleanupNote.hidden=false;
+  }
+  function confirmDraftChange(action,count,info){
+    const purge=action==='purge';
+    const dialog=document.createElement('dialog');
+    dialog.id='confirmDraftChange';
+    dialog.setAttribute('aria-labelledby','draftChangeTitle');
+    dialog.setAttribute('aria-describedby','draftChangeText');
+    dialog.innerHTML=`
+      <h3 id="draftChangeTitle"></h3>
+      <p id="draftChangeText"></p>
+      <label hidden>请输入“删除”以确认永久删除<input autocomplete="off" placeholder="删除"></label>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px">
+        <button type="button" class="btn" autofocus>取消</button>
+        <button type="button" class="btn draft-confirm"></button>
+      </div>`;
+    const [cancel,ok]=dialog.querySelectorAll('button');
+    dialog.querySelector('h3').textContent=purge?'永久删除草稿？':'移入回收站？';
+    dialog.querySelector('p').textContent='已选 '+count+info+'。'+(purge?'删除后无法恢复。':'之后可在回收站恢复。');
+    ok.textContent=purge?'确认永久删除':'确认移入回收站';
+    if(purge){
+      dialog.querySelector('label').hidden=false;
+      ok.disabled=true;
+      const input=dialog.querySelector('input');
+      input.oninput=()=>{ok.disabled=input.value.trim()!=='删除';};
+    }
+    return new Promise(resolve=>{
+      dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='confirmed');};
+      cancel.onclick=()=>dialog.close();
+      ok.onclick=()=>{if(!ok.disabled)dialog.close('confirmed');};
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+  }
   async function cleanDrafts(rows,action) {
     if(cleaning || !rows.length)return;
     const active=C.getActiveArticle();
@@ -355,18 +404,18 @@
     const count=rows.length+' 篇草稿';
     const stars=rows.filter(a=>a.starred).length;
     const info=(stars?'（含 '+stars+' 篇收藏）':'')+(switching?'，包括当前打开的文章':'');
-    if(action==='purge'){
-      if(!confirm('确定永久删除回收站中的 '+count+info+'？此操作无法撤销。'))return;
-      if(prompt('再次确认：输入“删除”以永久删除这 '+count+'。')!=='删除')return;
-    }else if(action==='trash' && !confirm('将 '+count+info+'移入回收站？之后可恢复。'))return;
+    if(document.getElementById('confirmDraftChange'))return;
+    cleanupNote.hidden=true;
+    if(action!=='restore' && !await confirmDraftChange(action,count,info))return;
     cleaning=true;
+    reportCleanup('正在处理 '+count+'…');
     const panel=draftsDrawer.querySelector('.drawer-panel');
     panel.inert=true;
     try{
       if(switching){
         const current=await window.FolioDB.getArticle(active.id);
         const before=rows.find(a=>a.id===active.id);
-        if(!current || current.trashed || current.rev!==before.rev || !!current.starred!==!!before.starred)
+        if(!current || current.trashed || current.rev!==active.rev || current.title!==before.title || !!current.starred!==!!before.starred)
           throw Error('草稿状态已变化，请重新选择');
         await C.persistNow();
         const saved=C.getActiveArticle();
@@ -376,8 +425,8 @@
       const next=await changeDrafts(rows,action);
       if(next){C.loadArticleRecord(next);}
       picking=false;protectStars=true;
-      C.showToast(({trash:'已移入回收站',restore:'已恢复',purge:'已永久删除'})[action]+' · '+count);
-    }catch(e){C.showToast('清理未完成，'+(e.message || '请重试'));}
+      reportCleanup(({trash:'已移入回收站',restore:'已恢复',purge:'已永久删除'})[action]+' · '+count);
+    }catch(e){reportCleanup('清理未完成，'+(e.message || '请重试'));}
     finally{cleaning=false;panel.inert=false;await renderDraftsList();}
   }
   function drawBulk(list){
@@ -480,7 +529,7 @@
       draftsList.appendChild(card);
     });
   }
-  document.getElementById('btnDrafts')?.addEventListener('click', () => { picking=false; protectStars=true; draftsDrawer?.classList.remove('hidden'); renderDraftsList(); });
+  document.getElementById('btnDrafts')?.addEventListener('click', () => { cleanupNote.hidden=true; picking=false; protectStars=true; draftsDrawer?.classList.remove('hidden'); renderDraftsList(); });
   document.getElementById('draftsClose')?.addEventListener('click', () => draftsDrawer?.classList.add('hidden'));
   document.getElementById('draftsBackdrop')?.addEventListener('click', () => draftsDrawer?.classList.add('hidden'));
   draftSearchInput?.addEventListener('input', renderDraftsList);
