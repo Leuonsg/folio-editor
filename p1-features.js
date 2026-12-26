@@ -273,9 +273,28 @@
   const folderFilterSelect = document.getElementById('folderFilterSelect');
   let draftFilter = 'all', activeFolderId = '';
 
+  // A blank editor keeps startup from restoring the welcome article. Only
+  // exclude the empty shell (including the exact legacy post-clear shape).
+  function isDraftShell(a) {
+    if (a.trashed || a.starred || a.folderId || a.history?.length) return false;
+    if (a.title && a.title !== '未命名文章') return false;
+    if (a.html !== '<p><br></p>') return false;
+    return a.emptyEditor === true || (a.title === '未命名文章' && a.createdAt && !a.platformConfigs);
+  }
+  function isLiveDraft(a) { return !a.trashed && !isDraftShell(a); }
+
+  // Carry the marker through a settings-only autosave of a legacy blank page.
+  // Once a user writes, it becomes a regular draft even if later emptied.
+  function syncDraftShell(){
+    const a=C.getActiveArticle();
+    if(!a)return;
+    if(isDraftShell(a))a.emptyEditor=true;
+    else if(a.emptyEditor)delete a.emptyEditor;
+  }
   async function updateDraftsBadge() {
+    syncDraftShell();
     if (!window.FolioDB || !draftsBadge) return;
-    try { draftsBadge.textContent = String((await window.FolioDB.getAllArticles()).filter((a) => !a.trashed).length); } catch {}
+    try { draftsBadge.textContent = String((await window.FolioDB.getAllArticles()).filter(isLiveDraft).length); } catch {}
   }
   async function renderFolderOptions() {
     if (!window.FolioDB || !folderFilterSelect) return;
@@ -327,7 +346,7 @@
     return new Promise((resolve,reject)=>{
       const tx=db.transaction(['articles','meta'],'readwrite');
       const store=tx.objectStore('articles');
-      let next=null;
+      let next=null, shell=null;
       tx.onabort=()=>reject(tx.error || Error('草稿状态已变化，请重新选择'));
       tx.oncomplete=()=>resolve(next);
       const request=store.openCursor();
@@ -336,8 +355,9 @@
         if(!cursor){
           if(targets.size){tx.abort();return;}
           if(switching){
+            if(!next && shell)next=shell;
             if(!next){
-              next={id:window.FolioDB.genId('art'),title:'未命名文章',html:'<p><br></p>',state:C.createDefaultState(),history:[],folderId:'',starred:false,trashed:false,rev:1,createdAt:Date.now(),updatedAt:Date.now()};
+              next={id:window.FolioDB.genId('art'),emptyEditor:true,title:'',html:'<p><br></p>',state:C.createDefaultState(),history:[],folderId:'',starred:false,trashed:false,rev:1,createdAt:Date.now(),updatedAt:Date.now()};
               store.add(next);
             }
             tx.objectStore('meta').put({key:'activeArticleId',value:next.id});
@@ -351,7 +371,8 @@
           targets.delete(a.id);
           if(action==='purge')cursor.delete();
           else cursor.update({...a,trashed:action==='trash',rev:(a.rev||0)+1,updatedAt:Date.now()});
-        }else if(switching && !a.trashed && (!next || a.updatedAt>next.updatedAt))next=a;
+        }else if(switching && isDraftShell(a)){shell=a;}
+        else if(switching && !a.trashed && (!next || a.updatedAt>next.updatedAt))next=a;
         cursor.continue();
       };
     });
@@ -481,16 +502,23 @@
     if(gen!==listGeneration)return;
     const q = (draftSearchInput?.value || '').trim().toLowerCase(), cur = C.getActiveArticle();
     const list = all.filter((a) => {
-      if ((draftFilter === 'trash') !== !!a.trashed) return false;
+      if (isDraftShell(a) || (draftFilter === 'trash') !== !!a.trashed) return false;
       if (draftFilter === 'starred' && !a.starred) return false;
       if (activeFolderId && a.folderId !== activeFolderId) return false;
       if (q) { const plain = (a.html || '').replace(/<[^>]+>/g, ' ').toLowerCase(); return (a.title || '').toLowerCase().includes(q) || plain.includes(q); }
       return true;
     });
-    if (draftsBadge) draftsBadge.textContent = String(all.filter((a) => !a.trashed).length);
+    if (draftsBadge) draftsBadge.textContent = String(all.filter(isLiveDraft).length);
     drawBulk(list);
     draftsList.innerHTML = '';
-    if (!list.length) { draftsList.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:28px;font-size:12px;">暂无符合条件的草稿</p>'; return; }
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.style.cssText='text-align:center;color:var(--ui-dim);padding:28px 12px;font-size:13px;line-height:1.8';
+      empty.textContent = q || activeFolderId ? '暂无符合条件的草稿' : draftFilter==='trash' ? '回收站为空' :
+        draftFilter==='starred' ? '暂无收藏' : '草稿箱为空，开始写作后会自动保存。';
+      draftsList.append(empty);
+      return;
+    }
     list.forEach((a) => {
       const plain = (a.html || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
       const words = C.countWordsFromHtml ? C.countWordsFromHtml(a.html) : plain.replace(/\s+/g, '').length; const titleWords = C.countPlainWords ? C.countPlainWords(a.title) : (a.title || '').replace(/\s+/g, '').length;
