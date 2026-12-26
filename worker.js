@@ -1,6 +1,41 @@
+// Client-owned credentials, fixed destinations only. Never replay a paid request.
+async function externalImage(request) {
+  const fail=(error,status=400)=>Response.json({error},{status});
+  const auth=request.headers.get('Authorization')||'';
+  if(!/^Bearer \S+$/.test(auth))return fail('请先填写对应的密钥。',401);
+  const {provider,model,prompt,ratio}=await request.json().catch(()=>null)||{};
+  const ark=provider==='ark';
+  const allowed=ark?['doubao-seedream-5-0-flash-260915','doubao-seedream-5-0-pro-260628','doubao-seedream-5-5-261028']:['Tongyi-MAI/Z-Image-Turbo'];
+  if((!ark&&provider!=='hf')||!allowed.includes(model)||typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)
+    return fail('请检查模型和画面描述（最多 4000 字）。');
+  const sizes=ark?{'16:9':[2560,1440],'4:3':[2304,1728],'1:1':[2048,2048],'2.35:1':[3008,1280]}:
+    {'16:9':[1280,720],'4:3':[1152,864],'1:1':[1024,1024],'2.35:1':[1504,640]};
+  if(typeof ratio!=='string'||!Object.hasOwn(sizes,ratio))return fail('不支持的画面比例。');
+  const [width,height]=sizes[ratio];
+  const url=ark?'https://ark.cn-beijing.volces.com/api/v3/images/generations':
+    'https://router.huggingface.co/fal-ai/fal-ai/z-image/turbo';
+  const payload=ark?{model,prompt,size:width+'x'+height,response_format:'b64_json',sequential_image_generation:'disabled'}:
+    {prompt,image_size:{width,height},num_images:1,sync_mode:true,output_format:'jpeg'};
+  try {
+    const res=await fetch(url,{method:'POST',redirect:'error',headers:{Authorization:auth,'Content-Type':'application/json'},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(115000)});
+    if(!res.ok){
+      const errors={401:'密钥无效，请核对渠道和密钥。',402:'可用额度不足。',403:'请检查密钥权限和模型开通状态。',404:'模型当前不可用。',429:'请求受限，请检查额度与调用频率。'};
+      return fail(errors[res.status]||('生图服务返回 '+res.status+'，请检查模型、描述和用量记录。'),res.status);
+    }
+    const data=await res.json();
+    const raw=ark?data?.data?.[0]?.b64_json:data?.images?.[0]?.url;
+    if(typeof raw!=='string'||!raw)throw Error();
+    const image=ark?'data:image/'+(raw.startsWith('/9j/')?'jpeg':raw.startsWith('UklGR')?'webp':'png')+';base64,'+raw:raw;
+    if(!/^data:image\/(png|jpeg|webp);base64,/i.test(image))throw Error();
+    return Response.json({image},{headers:{'Cache-Control':'no-store'}});
+  }catch{return fail('未收到有效图片，请先查看服务商用量，避免重复计费。',502);}
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname;
+    if (p === "/api/external-image" && request.method === "POST") return externalImage(request);
 
     if (p === "/api/layout" && request.method === "POST") {
       try {
