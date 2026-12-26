@@ -588,21 +588,35 @@
     const targetW = 390, scale = 3;
     const probe = document.createElement('div');
     probe.style.cssText = `position:fixed;left:-9999px;top:0;width:${targetW}px;padding:0;margin:0;background:#ffffff;box-sizing:border-box;`;
-    const paperWrap = document.createElement('div');
-    if (window.FolioThemes) window.FolioThemes.applyThemeClasses(paperWrap, state.themeId, state);
-    paperWrap.style.padding = '0';
     const clone = el.cloneNode(true);
     clone.removeAttribute('data-mp-raster');
     clone.style.margin = '0';
     clone.style.width = targetW + 'px';
     clone.style.boxSizing = 'border-box';
     clone.style.outline = 'none';
-    paperWrap.appendChild(clone);
-    probe.appendChild(paperWrap);
+    // Measure the very same inline layout that will be painted in the SVG.
+    // The full article wrapper includes page padding that does not belong to a block.
+    const root = document.createElement('div');
+    if (window.FolioThemes?.serializeForExport) {
+      root.innerHTML = window.FolioThemes.serializeForExport(clone.outerHTML, state.themeId, state, {
+        platform: state.platform, targetWidth: targetW, clampBleed: true
+      });
+      root.firstElementChild.style.padding = '0';
+    } else {
+      root.appendChild(clone);
+    }
+    root.style.cssText = 'display:flow-root;box-sizing:border-box;width:100%;padding:4px 0;margin:0;background:#fff;';
+    probe.appendChild(root);
     document.body.appendChild(probe);
-    const h = Math.max(44, Math.ceil(clone.getBoundingClientRect().height) + 4);
-    const inlinedHtml = window.FolioThemes?.serializeForExport ? window.FolioThemes.serializeForExport(clone.outerHTML, state.themeId, state, { platform: state.platform, targetWidth: targetW, clampBleed: true }) : new XMLSerializer().serializeToString(clone);
-    document.body.removeChild(probe);
+    let h, inlinedHtml;
+    try {
+      if (document.fonts) await document.fonts.ready;
+      h = Math.max(44, Math.ceil(root.getBoundingClientRect().height), root.scrollHeight);
+      // Serialize as XHTML so void elements such as br are valid inside foreignObject.
+      inlinedHtml = new XMLSerializer().serializeToString(root);
+    } finally {
+      probe.remove();
+    }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${targetW * scale}" height="${h * scale}" viewBox="0 0 ${targetW} ${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="margin:0;padding:0;background:#ffffff;">${inlinedHtml}</div></foreignObject></svg>`;
     const img = new Image();
     const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
