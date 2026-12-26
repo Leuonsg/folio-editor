@@ -9,3 +9,11 @@ binding = "AI"
 directory = "./dist"
 binding = "ASSETS"
 run_worker_first = ["/api/*"]
+
+[[durable_objects.bindings]]
+name = "ARK_QUOTA"
+class_name = "ArkQuota"
+
+[[migrations]]
+tag = "ark-quota-v1"
+new_sqlite_classes = ["ArkQuota"]
