@@ -314,7 +314,7 @@
     #confirmDraftChange input{display:block;width:100%;margin-top:6px;padding:9px;border:1px solid var(--ui-line);border-radius:8px;background:var(--ui-soft);color:var(--ui-ink)}
     #confirmDraftChange .draft-confirm{color:white;background:#b53730;border:0}
     #confirmDraftChange .draft-confirm:disabled{opacity:.45;cursor:not-allowed}
-    #draftBulk .bulk-row button.danger{background:#b53730;color:white;border-radius:7px;padding:7px 12px;margin-left:auto}
+
     #draftBulk{padding:9px 13px;border-block:1px solid var(--ui-line);display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--ui-dim);background:var(--ui-soft)}
     #draftBulk button{font:inherit;cursor:pointer;border:0;background:transparent;color:var(--ui-accent);padding:4px 0}
     #draftBulk button.danger{color:#c13f35}
@@ -322,20 +322,23 @@
     #draftBulk button:disabled{opacity:.45;cursor:default}
     #draftBulk label{display:flex;align-items:center;gap:4px;cursor:pointer}
     #draftBulk input,.draft-pick{accent-color:var(--ui-accent);width:15px;height:15px}
-    #draftBulk .bulk-row{display:flex;align-items:center;gap:12px;width:100%}
+    #draftBulk .bulk-row{display:flex;align-items:center;gap:10px;margin-left:auto}
+    #draftBulk .bulk-row button.danger{background:#b53730;color:white;border-radius:7px;padding:7px 10px}
+    #draftBulk .bulk-row button:disabled{cursor:default;background:transparent;color:var(--ui-dim)}
+    #draftBulk label{min-height:30px}
+    #draftsList .draft-actions{flex-wrap:wrap}
+    #draftsList .pick-area{position:absolute;left:0;top:2px;width:38px;height:36px;display:grid;place-items:center;cursor:pointer}
+    #draftsList .draft-pick{cursor:pointer}
     #draftsList .draft-card{flex:none;position:relative}
-    #draftsList .picking{padding-left:38px}
-    #draftsList .picking .draft-actions{display:none}
-    #draftsList .picking:has(:checked){background:var(--ui-tint);border-color:var(--ui-accent)}
-    #draftsList .picking:has(:disabled){opacity:.6;cursor:default}
-    .draft-pick{position:absolute;left:12px;top:14px}
+    #draftsList .draft-card{padding-left:38px}
+    #draftsList .draft-card:has(.draft-pick:checked){background:var(--ui-tint);border-color:var(--ui-accent)}
     #draftsDrawer .drawer-panel{overflow-y:auto}
     #draftsDrawer .drawer-panel>*:not(.drafts-list){flex:none}
     #draftsList{min-height:90px}
     #draftsDrawer :is(.drawer-search,.mini-select){min-width:0}
   `;
   document.head.append(bulkCSS);
-  let picking=false, protectStars=true, listGeneration=0, cleaning=false;
+  let listGeneration=0, cleaning=false;
   const chosen=new Set();
   // Validate the snapshot and apply the whole selection in one transaction.
   async function changeDrafts(rows, action) {
@@ -445,54 +448,48 @@
       }
       const next=await changeDrafts(rows,action);
       if(next){C.loadArticleRecord(next);}
-      picking=false;protectStars=true;
+
       reportCleanup(({trash:'已移入回收站',restore:'已恢复',purge:'已永久删除'})[action]+' · '+count);
     }catch(e){reportCleanup('清理未完成，'+(e.message || '请重试'));}
     finally{cleaning=false;panel.inert=false;await renderDraftsList();}
   }
   function drawBulk(list){
     const trash=draftFilter==='trash';
-    const filtered=!!(draftSearchInput.value.trim() || activeFolderId || draftFilter==='starred');
-    const eligible=list.filter(a=>!protectStars || !a.starred);
-    const selected=eligible.filter(a=>chosen.has(a.id));
-    bulk.replaceChildren();
-    function button(parent,label,fn,danger=false,disabled=false){
-      const b=document.createElement('button');
-      b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=fn;
-      if(danger)b.className='danger';
-      parent.append(b);
+    const label=document.createElement('label');
+    const all=document.createElement('input');
+    all.type='checkbox';
+    all.disabled=!list.length;
+    label.append(all,'全选');
+    const count=document.createElement('span');
+    count.setAttribute('aria-live','polite');
+    const row=document.createElement('div');
+    row.className='bulk-row';
+    bulk.replaceChildren(label,count,row);
+    function addAction(text,action){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=text;
+      if(action!=='restore')button.className='danger';
+      button.onclick=()=>cleanDrafts(list.filter(a=>chosen.has(a.id)),action);
+      row.append(button);
     }
-    function check(label,value,fn){
-      const l=document.createElement('label'),box=document.createElement('input');
-      box.type='checkbox';box.checked=value;box.onchange=()=>fn(box.checked);
-      l.append(box,label);bulk.append(l);return box;
-    }
-    if(picking){
-      const all=check('全选',eligible.length>0 && selected.length===eligible.length,on=>{
-        chosen.clear();if(on)eligible.forEach(a=>chosen.add(a.id));sync();
-      });
-      all.indeterminate=selected.length>0 && selected.length<eligible.length;
-      all.disabled=!eligible.length;
-    }else bulk.append('共 '+list.length+' 篇');
-    check('保留收藏',protectStars,on=>{protectStars=on;list.forEach(a=>{if(on && a.starred)chosen.delete(a.id)});sync();});
-    const space=document.createElement('span');space.style.flex='1';bulk.append(space);
-    button(bulk,picking?'取消':'批量管理',()=>{picking=!picking;renderDraftsList();},false,!list.length&&!picking);
-    const act=trash?'purge':'trash';
-    if(!picking){
-      button(bulk,filtered?'清空筛选结果':trash?'清空回收站':'清空草稿',()=>cleanDrafts(eligible,act),true,!eligible.length);
-    }else{
-      const row=document.createElement('div');row.className='bulk-row';row.append('已选 '+selected.length+' 篇');bulk.append(row);
-      if(trash)button(row,'恢复所选',()=>cleanDrafts(selected,'restore'),false,!selected.length);
-      button(row,trash?'永久删除':'移入回收站',()=>cleanDrafts(selected,act),true,!selected.length);
-    }
+    if(trash)addAction('恢复所选','restore');
+    addAction(trash?'永久删除':'移除所选',trash?'purge':'trash');
     function sync(){
-      draftsList.querySelectorAll('.draft-pick').forEach((box,i)=>{
-        box.disabled=protectStars && !!list[i].starred;box.checked=chosen.has(list[i].id);
-      });
-      drawBulk(list);
+      all.checked=list.length>0 && chosen.size===list.length;
+      all.indeterminate=chosen.size>0 && chosen.size<list.length;
+      count.textContent='共 '+list.length+' 篇 · 已选 '+chosen.size+' 篇';
+      for(const button of row.children)button.disabled=!chosen.size;
     }
+    all.onchange=()=>{
+      chosen.clear();
+      if(all.checked)list.forEach(a=>chosen.add(a.id));
+      draftsList.querySelectorAll('.draft-pick').forEach(box=>box.checked=all.checked);
+      sync();
+    };
+    sync();
+    return sync;
   }
-
   async function renderDraftsList() {
     const gen=++listGeneration;
     chosen.clear();bulk.replaceChildren();draftsList.replaceChildren();
@@ -509,7 +506,7 @@
       return true;
     });
     if (draftsBadge) draftsBadge.textContent = String(all.filter(isLiveDraft).length);
-    drawBulk(list);
+    const syncSelection=drawBulk(list);
     draftsList.innerHTML = '';
     if (!list.length) {
       const empty = document.createElement('p');
@@ -527,16 +524,18 @@
       const card = document.createElement('div');
       card.className = 'draft-card' + (cur && cur.id === a.id ? ' active' : '');
       card.innerHTML = '<div class="draft-title"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (a.starred ? '⭐ ' : '') + (a.title || '未命名文章').replace(/</g, '&lt;') + '</span><span style="font-size:10px;padding:1px 6px;border-radius:4px;background:#e2e8f0;color:#475569;flex-shrink:0;">' + platTag + '</span></div><div class="draft-snippet">' + (plain || '（空白正文）').slice(0, 48).replace(/</g, '&lt;') + '</div><div class="draft-meta"><span>正文 ' + words + ' 字 · 标题 ' + titleWords + ' 字</span><span>' + timeStr + '</span></div><div class="draft-actions">' + (a.trashed ? '<button data-dact="restore">↩️ 恢复</button><button data-dact="purge" style="color:#dc2626;">彻底删除</button>' : '<button data-dact="star">' + (a.starred ? '取消收藏' : '⭐ 收藏') + '</button><button data-dact="rename">重命名</button><button data-dact="dup">复制</button><button data-dact="trash" style="color:#dc2626;">删除</button>') + '</div>';
-      if(picking){
-        const box=document.createElement('input');box.type='checkbox';box.className='draft-pick';
-        box.setAttribute('aria-label','选择 '+(a.title||'未命名文章'));
-        box.disabled=protectStars && !!a.starred;
-        card.classList.add('picking');card.prepend(box);
-        box.onchange=()=>{if(box.checked)chosen.add(a.id);else chosen.delete(a.id);drawBulk(list);};
-        card.onclick=e=>{if(e.target!==box && !box.disabled)box.click();};
-        draftsList.append(card);return;
-      }
+      const pick=document.createElement('label');
+      pick.className='pick-area';
+      const box=document.createElement('input');
+      box.type='checkbox';box.className='draft-pick';
+      box.setAttribute('aria-label','选择 '+(a.title||'未命名文章'));
+      box.onchange=()=>{
+        if(box.checked)chosen.add(a.id);else chosen.delete(a.id);
+        syncSelection();
+      };
+      pick.append(box);card.prepend(pick);
       card.addEventListener('click', async (e) => {
+        if(pick.contains(e.target))return;
         const actBtn = e.target.closest('button[data-dact]');
         if (actBtn) {
           e.stopPropagation();
@@ -557,7 +556,7 @@
       draftsList.appendChild(card);
     });
   }
-  document.getElementById('btnDrafts')?.addEventListener('click', () => { cleanupNote.hidden=true; picking=false; protectStars=true; draftsDrawer?.classList.remove('hidden'); renderDraftsList(); });
+  document.getElementById('btnDrafts')?.addEventListener('click', () => { cleanupNote.hidden=true; draftsDrawer?.classList.remove('hidden'); renderDraftsList(); });
   document.getElementById('draftsClose')?.addEventListener('click', () => draftsDrawer?.classList.add('hidden'));
   document.getElementById('draftsBackdrop')?.addEventListener('click', () => draftsDrawer?.classList.add('hidden'));
   draftSearchInput?.addEventListener('input', renderDraftsList);
