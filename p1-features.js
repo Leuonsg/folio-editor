@@ -1273,6 +1273,56 @@
   });
 
   const imgProviderSelect = document.getElementById('imgProviderSelect');
+  const externalRoutes = new Map();
+  const externalControls=document.createElement('div');
+  externalControls.className='ai-img-controls hidden';
+  externalControls.style.margin='10px 18px 0';
+  document.getElementById('picRoute').after(externalControls);
+  function registerImageRoute(id,name,keyLabel,models) {
+    imgProviderSelect.add(new Option(name+'（自带 Key）',id));
+    const field=(label,control)=>{
+      const wrap=document.createElement('div'),caption=document.createElement('label');
+      wrap.className='ai-img-ctrl hidden';wrap.style.flex='1 1 180px';
+      control.id=id+'Img'+control.tagName;control.className='mini-select';
+      caption.htmlFor=control.id;caption.textContent=label;
+      wrap.append(caption,control);externalControls.append(wrap);
+      return wrap;
+    };
+    const key=document.createElement('input'),model=document.createElement('select');
+    key.type='password';key.autocomplete='off';key.placeholder='仅当前页面有效，刷新后清除';
+    for(const [value,label] of models)model.add(new Option(label,value));
+    const fields=[field(keyLabel,key),field('生图模型',model)];
+    externalRoutes.set(id,{name,key,model,fields});
+  }
+  registerImageRoute('ark','豆包 · 火山方舟','火山方舟 API Key',[
+    ['doubao-seedream-5-0-flash-260915','Seedream 5.0 Flash'],
+    ['doubao-seedream-5-0-pro-260628','Seedream 5.0 Pro'],
+    ['doubao-seedream-5-5-261028','Seedream 5.5']
+  ]);
+  registerImageRoute('hf','通义 · Hugging Face','HF Token（需推理权限）',[
+    ['Tongyi-MAI/Z-Image-Turbo','Z-Image Turbo · fal-ai']
+  ]);
+  async function externalImage(provider,prompt,style,ratio,title) {
+    const {key,model,name}=externalRoutes.get(provider);
+    const token=key.value.trim();
+    if(!token){key.focus();throw Error('请在生图渠道下方填写 '+name+' 密钥。');}
+    if(!prompt.trim()||prompt.trim()==='未命名文章')throw Error('请先填写具体画面描述。');
+    if(!confirm('使用 '+name+' · '+model.selectedOptions[0].text+' 生成 1 张图片？可能扣费。\n密钥由版度转发，标题和画面描述会发送给所选服务。'))throw Error('已取消生成。');
+    const scene=prompt+'。风格：'+(style||'纪实摄影')+'。主体居中，不添加标题或说明文字。'+
+      (title&&title!=='未命名文章'?'文章背景：'+title:'');
+    let data;
+    try {
+      const res=await fetch('/api/external-image',{method:'POST',redirect:'error',
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+        body:JSON.stringify({provider,model:model.value,prompt:scene,ratio}),signal:AbortSignal.timeout(125000)});
+      data=await res.json();
+    } catch {throw Error('连接中断，请先核对用量，避免重复付费。');}
+    if(data.error)throw Error(data.error);
+    if(!/^data:image\/(png|jpeg|webp);base64,/i.test(data.image))throw Error('未收到图片，请先核对用量。');
+    const img=new Image();img.src=data.image;
+    try{await img.decode();}catch{throw Error('图片无法解码，请先核对用量。');}
+    return img.src;
+  }
   const orImgApiKey = document.getElementById('orImgApiKey');
   const orImgModel = document.getElementById('orImgModel');
   orImgApiKey?.addEventListener('change', () => { try { localStorage.setItem('folio_openrouter_key', orImgApiKey.value.trim()); } catch {} });
@@ -1375,10 +1425,15 @@
     const mode=imgProviderSelect.value;
     const isOr=mode==='openrouter';
     const settings=document.getElementById('orImgEngineDetails');
-    settings.parentElement.hidden=mode==='sana'||document.getElementById('picRoute').hidden;
+    const route=externalRoutes.get(mode);
+    const textCover=document.getElementById('picRoute').hidden;
+    externalControls.classList.toggle('hidden',!route||textCover);
+    settings.parentElement.hidden=mode==='sana'||textCover||!!route;
+    for(const entry of externalRoutes.values())
+      entry.fields.forEach(field=>field.classList.toggle('hidden',entry!==route));
     if(isOr) settings.open=true;
-    document.getElementById('routeHint').textContent=mode==='sana'?'免密钥 · 每个 IP 每 45 秒一张。画面描述通过网址发送，请勿填写隐私信息。':isOr?'使用你的 OpenRouter 密钥，可能产生费用。':cloudBlocked()?'Cloudflare 今日额度已用完，可用免费图库或 SANA。':mode==='builtin'?'所有内置模型共享每日额度。':'优先使用 Cloudflare，额度不足时询问是否切换到 SANA。';
-    document.getElementById('builtinImgModelWrap')?.classList.toggle('hidden', isOr);
+    document.getElementById('routeHint').textContent=route?'自带密钥 · 由版度转发，不保存。可能收费，生成前确认。':mode==='sana'?'免密钥 · 每个 IP 每 45 秒一张。画面描述通过网址发送，请勿填写隐私信息。':isOr?'使用你的 OpenRouter 密钥，可能产生费用。':cloudBlocked()?'Cloudflare 今日额度已用完，可用免费图库或 SANA。':mode==='builtin'?'所有内置模型共享每日额度。':'优先使用 Cloudflare，额度不足时询问是否切换到 SANA。';
+    document.getElementById('builtinImgModelWrap')?.classList.toggle('hidden', isOr||!!route);
     document.getElementById('orImgKeyWrap')?.classList.toggle('hidden', !isOr);
     document.getElementById('orImgModelWrap')?.classList.toggle('hidden', !isOr);
   }
@@ -1472,6 +1527,7 @@
     const fallback=()=>sanaImage(prompt,style,ratio);
     if(prov==='sana')return fallback();
     if(prov==='auto' && cloudBlocked())return fallback();
+    if(externalRoutes.has(prov))return externalImage(prov,prompt,style,ratio,title);
     if (prov === 'openrouter') return routerImage(prompt, style, ratio, title);
     const freeModel = document.getElementById('builtinImgModel')?.value || '@cf/leonardo/lucid-origin';
     const resp = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, style, ratio, title, model: freeModel }) });
