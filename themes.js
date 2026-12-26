@@ -139,7 +139,11 @@
     probe.style.cssText = 'position:fixed;left:-9999px;top:0;width:' + targetWidth + 'px;background:#ffffff;pointer-events:none;visibility:hidden;';
     const paper = document.createElement('div');
     applyThemeClasses(paper, t.id, state);
-    paper.innerHTML = sourceHtml || '';
+    // Match the editor's direct-child typography selectors during measurement.
+    const body = document.createElement('div');
+    body.className = 'editor-body';
+    body.innerHTML = sourceHtml || '';
+    paper.appendChild(body);
     paper.querySelectorAll('.mp-img-selected,.mp-block-selected').forEach(n => n.classList.remove('mp-img-selected','mp-block-selected'));
     paper.querySelectorAll('[contenteditable]').forEach(n => n.removeAttribute('contenteditable'));
     paper.querySelectorAll('[data-mp-raster]').forEach(n => n.removeAttribute('data-mp-raster'));
@@ -147,13 +151,48 @@
     document.body.appendChild(probe);
     const paperCs = window.getComputedStyle(paper);
     const rootStyle = ['background-color:#ffffff','color:'+paperCs.color,'font-family:'+paperCs.fontFamily,'font-size:'+paperCs.fontSize,'line-height:'+paperCs.lineHeight,'letter-spacing:'+paperCs.letterSpacing,'padding:'+paperCs.paddingTop+' '+paperCs.paddingRight+' '+paperCs.paddingBottom+' '+paperCs.paddingLeft,'overflow-wrap:anywhere','box-sizing:border-box'].join(';');
+    // WeChat can discard flex layout while keeping blockified spans. Use a
+    // native table only for repeated text rows with matching column counts.
+    function exportRows(node, out) {
+      const rows = Array.from(node.children);
+      if (rows.length < 2 || !['DIV','SECTION'].includes(node.tagName)) return;
+      const count = rows[0].children.length;
+      const hasText = el => Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent.trim());
+      if (count < 2 || hasText(node) || !rows.every(row =>
+        ['DIV','SECTION'].includes(row.tagName) && row.children.length === count &&
+        getComputedStyle(row).display === 'flex' && getComputedStyle(row).flexDirection === 'row' &&
+        !hasText(row) && !row.querySelector('img') &&
+        Array.from(row.children).every(c => c.tagName === 'SPAN' && Number(getComputedStyle(c).flexGrow) > 0)
+      )) return;
+      const weights = Array.from(rows[0].children, c => Number(getComputedStyle(c).flexGrow));
+      const sum = weights.reduce((a,b) => a+b, 0);
+      const table = document.createElement('table');
+      table.style.cssText = 'width:100%;table-layout:fixed;border-collapse:collapse;border-spacing:0;margin:0';
+      const tbody = table.createTBody();
+      Array.from(out.children).forEach(row => {
+        const tr = tbody.insertRow();
+        const style = row.style;
+        Array.from(row.children).forEach((span, i) => {
+          const td = tr.insertCell();
+          const width = (100 * weights[i] / sum).toFixed(3) + '%';
+          td.setAttribute('width', width);
+          td.style.cssText = 'box-sizing:border-box;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;width:' + width;
+          for (const key of ['padding','borderBottom','borderTop','backgroundColor','textAlign','lineHeight','fontSize','color','fontWeight']) {
+            td.style[key] = style[key];
+          }
+          span.style.display = 'inline';
+          td.appendChild(span);
+        });
+      });
+      out.replaceChildren(table);
+    }
     function cloneWithInlineStyles(node) {
       if (node.nodeType === 3) return document.createTextNode(node.nodeValue || '');
       if (node.nodeType !== 1) return null;
       const tag = node.tagName;
       if (tag === 'SCRIPT' || tag === 'STYLE') return null;
       const cs = window.getComputedStyle(node);
-      const out = document.createElement(SEMANTIC_TO_SECTION.has(tag) ? 'section' : tag.toLowerCase());
+      const out = document.createElement(SEMANTIC_TO_SECTION.has(tag) || (platform === 'wechat' && tag === 'DIV') ? 'section' : tag.toLowerCase());
       if (tag === 'A' && node.getAttribute('href')) { out.setAttribute('href', node.getAttribute('href')); out.setAttribute('target', '_blank'); }
       if (tag === 'IMG') { if (node.getAttribute('src')) out.setAttribute('src', node.getAttribute('src')); if (node.getAttribute('alt')) out.setAttribute('alt', node.getAttribute('alt')); }
       if (tag === 'TD' || tag === 'TH') { if (node.getAttribute('colspan')) out.setAttribute('colspan', node.getAttribute('colspan')); if (node.getAttribute('rowspan')) out.setAttribute('rowspan', node.getAttribute('rowspan')); }
@@ -179,11 +218,12 @@
       decls.push('box-sizing:border-box');
       if (decls.length) out.setAttribute('style', decls.join(';'));
       Array.from(node.childNodes).forEach(ch => { const m = cloneWithInlineStyles(ch); if (m) out.appendChild(m); });
+      if (platform === 'wechat') exportRows(node, out);
       return out;
     }
     const wrapper = document.createElement('section');
     wrapper.setAttribute('style', rootStyle);
-    Array.from(paper.childNodes).forEach(ch => { const m = cloneWithInlineStyles(ch); if (m) wrapper.appendChild(m); });
+    Array.from(body.childNodes).forEach(ch => { const m = cloneWithInlineStyles(ch); if (m) wrapper.appendChild(m); });
     document.body.removeChild(probe);
     return wrapper.outerHTML;
   }
