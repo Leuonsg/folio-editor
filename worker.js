@@ -1,16 +1,59 @@
-// Client-owned credentials, fixed destinations only. Never replay a paid request.
-async function externalImage(request) {
+// One object for the whole deployment. Reserve before contacting Ark, even
+// when the upstream outcome is unknown. No credentials or prompts in storage.
+const dailyLimit=(value,fallback)=>/^\d{1,5}$/.test(value)?Number(value):fallback;
+export class ArkQuota {
+  constructor(state,env){this.state=state;this.env=env;}
+  async fetch(request){
+    const client=await request.text();
+    const day=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+    const total=dailyLimit(this.env.ARK_DAILY_LIMIT,30);
+    const perIp=dailyLimit(this.env.ARK_IP_LIMIT,3);
+    return this.state.blockConcurrencyWhile(async()=>{
+      let usage=await this.state.storage.get('usage');
+      if(!usage||usage.day!==day)usage={day,count:0,clients:{}};
+      if(usage.count>=total)return new Response('site',{status:429});
+      const used=usage.clients[client]||0;
+      if(used>=perIp)return new Response('ip',{status:429});
+      usage.clients[client]=used+1;
+      usage.count++;
+      await this.state.storage.put('usage',usage);
+      return new Response('ok');
+    });
+  }
+}
+
+async function reserveArk(request,env){
+  const ip=request.headers.get('CF-Connecting-IP');
+  if(!ip || !env.ARK_QUOTA)throw Error();
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ip));
+  const client=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+  const stub=env.ARK_QUOTA.get(env.ARK_QUOTA.idFromName('folio-site'));
+  const res=await stub.fetch('https://quota.internal/check',{method:'POST',body:client});
+  if(res.status===429)return (await res.text())==='ip'?'当前网络今日豆包次数已用完，明天再试或切换免费渠道。':'全站今日豆包次数已用完，明天再试或切换免费渠道。';
+  if(!res.ok)throw Error();
+}
+async function externalImage(request,env) {
   const fail=(error,status=400)=>Response.json({error},{status});
-  const auth=request.headers.get('Authorization')||'';
-  if(!/^Bearer \S+$/.test(auth))return fail('请先填写对应的密钥。',401);
+  if(!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return fail('需要 JSON 请求。',415);
   const {provider,model,prompt,ratio}=await request.json().catch(()=>null)||{};
   const ark=provider==='ark';
+  const auth=ark?'Bearer '+(env.ARK_API_KEY||'').trim():request.headers.get('Authorization')||'';
+  if(ark){
+    if(request.headers.get('Origin')!==new URL(request.url).origin)return fail('请从版度页面生成图片。',403);
+    if(!env.ARK_API_KEY?.trim())return fail('豆包暂未开放，请选择其他生图渠道。',503);
+  }else if(!/^Bearer \S+$/.test(auth))return fail('请先填写对应的密钥。',401);
   const allowed=ark?['doubao-seedream-5-0-flash-260915','doubao-seedream-5-0-pro-260628','doubao-seedream-5-5-261028']:['Tongyi-MAI/Z-Image-Turbo'];
   if((!ark&&provider!=='hf')||!allowed.includes(model)||typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)
     return fail('请检查模型和画面描述（最多 4000 字）。');
   const sizes=ark?{'16:9':[2560,1440],'4:3':[2304,1728],'1:1':[2048,2048],'2.35:1':[3008,1280]}:
     {'16:9':[1280,720],'4:3':[1152,864],'1:1':[1024,1024],'2.35:1':[1504,640]};
   if(typeof ratio!=='string'||!Object.hasOwn(sizes,ratio))return fail('不支持的画面比例。');
+  if(ark){
+    try {
+      const error=await reserveArk(request,env);
+      if(error)return fail(error,429);
+    }catch{return fail('豆包额度检查暂不可用，请稍后再试。',503);}
+  }
   const [width,height]=sizes[ratio];
   const url=ark?'https://ark.cn-beijing.volces.com/api/v3/images/generations':
     'https://router.huggingface.co/fal-ai/fal-ai/z-image/turbo';
@@ -20,6 +63,7 @@ async function externalImage(request) {
     const res=await fetch(url,{method:'POST',redirect:'error',headers:{Authorization:auth,'Content-Type':'application/json'},
       body:JSON.stringify(payload),signal:AbortSignal.timeout(115000)});
     if(!res.ok){
+      if(ark)return fail(res.status===400?'豆包未接受本次描述或尺寸，请调整后再试。':'豆包服务暂不可用，请切换渠道或联系管理员。',502);
       const errors={401:'密钥无效，请核对渠道和密钥。',402:'可用额度不足。',403:'请检查密钥权限和模型开通状态。',404:'模型当前不可用。',429:'请求受限，请检查额度与调用频率。'};
       return fail(errors[res.status]||('生图服务返回 '+res.status+'，请检查模型、描述和用量记录。'),res.status);
     }
@@ -29,13 +73,13 @@ async function externalImage(request) {
     const image=ark?'data:image/'+(raw.startsWith('/9j/')?'jpeg':raw.startsWith('UklGR')?'webp':'png')+';base64,'+raw:raw;
     if(!/^data:image\/(png|jpeg|webp);base64,/i.test(image))throw Error();
     return Response.json({image},{headers:{'Cache-Control':'no-store'}});
-  }catch{return fail('未收到有效图片，请先查看服务商用量，避免重复计费。',502);}
+  }catch{return fail(ark?'豆包未返回图片，请稍后再试。':'未收到有效图片，请先查看服务商用量，避免重复计费。',502);}
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname;
-    if (p === "/api/external-image" && request.method === "POST") return externalImage(request);
+    if (p === "/api/external-image" && request.method === "POST") return externalImage(request,env);
 
     if (p === "/api/layout" && request.method === "POST") {
       try {
