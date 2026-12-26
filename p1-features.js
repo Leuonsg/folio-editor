@@ -705,7 +705,7 @@
     if (blocks.includes(picked?.el)) {
       session.target = target;
       const draft=session.drafts.get(target);
-      if (draft && !draft.busy && (draft.inserted || (picked.text && draft.original !== picked.text))) session.drafts.delete(target);
+      if (draft && (draft.inserted || (draft.original || '') !== (picked.text || ''))) session.drafts.delete(target);
     }
     session.selected = picked?.text;
     if (!session.plans.length || picked) session.mode = 'single';
@@ -750,6 +750,8 @@
             <button class="btn primary pic-insert">插入正文</button>
           </div>
           <small role="status"></small>
+          <button type="button" class="btn pic-recover" hidden>恢复上次预览</button>
+          <button type="button" class="btn pic-reject" hidden>不贴题，换图库</button>
         </div>`;
       const find = s=>card.querySelector(s);
       const pos=find('select'), prompt=find('textarea'), cap=find('.pic-cap input'), note=find('[role=status]');
@@ -763,6 +765,7 @@
         const target=blocks[Number(pos.value)];
         if(single){
           ctx.target=target;ctx.selected='';
+          if(ctx.drafts.get(target)?.original)ctx.drafts.delete(target);
 
           drawPictures();
         }else{item.target=target;excerpt();}
@@ -772,10 +775,33 @@
       language.hidden=!item.en;
       language.querySelector('small').textContent=item.en || '';
       guide.textContent=item.excerpt?'已摘取原文。建议改写成具体物体、地点和动作再生成。':item.en?'生图优先使用下方英文描述，编辑后按你的输入生成。':'';
+      const recover=find('.pic-recover'), reject=find('.pic-reject');
+      function retirePreview(allowRestore){
+        if(allowRestore && item.url) item.previous=item.url;
+        if(!allowRestore) item.previous='';
+        item.url='';
+        item.inserted=false;
+      }
+      recover.hidden=!item.previous || !!item.url || !!busy;
+      recover.onclick=()=>{
+        if(!item.previous || item.busy)return;
+        item.url=item.previous;item.previous='';
+        item.message='已恢复上次预览，请确认与段落匹配。';drawPictures();
+      };
+      reject.hidden=!item.url || !!item.inserted || !!busy;
+      reject.onclick=()=>{
+        retirePreview(false);item.message='已移除不合适的预览。';drawPictures();
+        stockQuery(item.query || localScene(item.prompt,'').query || '');
+        openStock(url=>prepare(async()=>url));
+      };
       prompt.oninput=()=>{
         item.prompt=prompt.value;item.edited=true;item.en='';item.excerpt=false;item.query='';
         language.hidden=true;guide.textContent='';
-        if(item.url){item.message='当前显示上次预览，修改描述后请重新生成。';note.textContent=item.message;}
+        if(item.url || item.previous){
+          retirePreview(false);recover.hidden=reject.hidden=insert.disabled=true;
+          preview.textContent='描述已修改，请重新生成';gen.textContent='生成预览';
+          gen.classList.add('primary');item.message=note.textContent='';
+        }
       };
       const refine=find('.pic-refine');
       if(cloudBlocked())refine.style.display="none";
@@ -793,7 +819,7 @@
           const data=await res.json();
           if(!res.ok || !data.promptEn || !data.promptZh)throw Error(data.error || 'empty');
           item.prompt=String(data.promptZh);item.en=String(data.promptEn);item.edited=false;
-          item.excerpt=false;item.message=item.url?'画面描述已更新，当前仍是上一张图。':'请核对画面，再生成预览。';
+          retirePreview(false);item.query='';item.excerpt=false;item.message='请核对画面，再生成预览。';
         }catch(e){
           if(quotaError(e.message))rememberLimit();
           item.message='提炼暂不可用，已保留原描述。可手动修改或选用图库。';
@@ -819,8 +845,8 @@
           const url=await load();
           if(!/^(data:image\/(png|webp|gif|jpe?g);base64,|https:\/\/)/i.test(url))throw Error('图片格式不支持');
           const img=new Image();img.src=url;await img.decode();
-          item.url=url;item.inserted=false;item.message='预览已就绪，确认位置后插入。';
-        }catch(err){item.message=(item.url?'当前显示上次预览，本次未更新。':'')+err.message;}
+          item.previous='';item.url=url;item.inserted=false;item.message='预览已就绪，确认位置后插入。';
+        }catch(err){retirePreview(true);item.message='本次未生成新预览。'+err.message;}
         finally{item.busy=false;if(session===ctx)drawPictures();}
       }
       find('.pic-stock').onclick=()=>{stockQuery(item.query);openStock(url=>prepare(async()=>url));};
