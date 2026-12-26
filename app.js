@@ -208,13 +208,46 @@
   function setPlatform(plat, { skipSave = false } = {}) { if (!plat) plat = 'wechat'; if (state.platform !== plat && !skipSave) snapshotPlatformRaster(state.platform); state.platform = plat; document.querySelectorAll('.plat-btn').forEach((b) => b.classList.toggle('active', b.dataset.platform === plat)); if (plat === 'wechat') { articleFrame.className = 'article-frame wechat-mode'; frameLabel.textContent = '微信公众号预览（手机端）'; } else { articleFrame.className = 'article-frame toutiao-mode'; frameLabel.textContent = '今日头条预览（宽屏模式）'; } if (!skipSave) { restorePlatformRaster(plat); saveDraft(true); } }
   let saveTimer = null;
   async function persistNow(manual = false) {
-    if (isLoadingArticle) return; snapshotPlatformRaster(state.platform);
+    if (isLoadingArticle) {
+      if (manual) showToast('文章加载中，请稍后再保存');
+      return;
+    }
+    if (manual) clearTimeout(saveTimer);
+    snapshotPlatformRaster(state.platform);
     const payload = { title: articleTitle.value, html: editor.innerHTML, state: { ...state }, platformConfigs: JSON.parse(JSON.stringify(platformConfigs)) };
     try { localStorage.setItem('mopai_draft_v1', JSON.stringify(payload)); } catch {}
     if (window.FolioDB && activeArticle) {
-      try { activeArticle.title = payload.title || '未命名文章'; activeArticle.html = payload.html; activeArticle.state = payload.state; activeArticle.platformConfigs = payload.platformConfigs; const saved = await window.FolioDB.saveArticle(activeArticle); activeArticle = saved; await window.FolioDB.setMeta('activeArticleId', saved.id); saveStatus.style.color = '#10b981'; saveStatus.textContent = (manual ? '已手动保存 ' : '已保存 ') + new Date().toLocaleTimeString('zh-CN', { hour12: false }); window.FolioP1?.updateDraftsBadge?.(); }
-      catch (err) { saveStatus.style.color = '#dc2626'; saveStatus.textContent = '保存失败'; showToast('本地 IndexedDB 保存失败：' + (err.message || '存储空间不足')); }
-    } else { saveStatus.style.color = '#10b981'; saveStatus.textContent = '已保存'; }
+      try {
+        const record = { ...activeArticle, ...payload, title: payload.title || '未命名文章' };
+        // An explicit save turns even an untouched editor into a listed draft.
+        if (manual) delete record.emptyEditor;
+        const saved = await window.FolioDB.saveArticle(record);
+        if (activeArticle?.id === saved.id) {
+          activeArticle = saved;
+          await window.FolioDB.setMeta('activeArticleId', saved.id);
+        }
+        await window.FolioP1?.updateDraftsBadge?.();
+        saveStatus.style.color = '#10b981';
+        saveStatus.textContent = (manual ? '已手动保存 ' : '已保存 ') + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        if (manual) {
+          if (!document.getElementById('draftsDrawer')?.classList.contains('hidden')) {
+            await window.FolioP1?.renderDraftsList?.();
+          }
+          showToast('已保存到草稿箱');
+        }
+      } catch (err) {
+        saveStatus.style.color = '#dc2626';
+        saveStatus.textContent = '保存失败';
+        showToast('本地 IndexedDB 保存失败：' + (err.message || '存储空间不足'));
+      }
+    } else if (manual) {
+      saveStatus.style.color = '#dc2626';
+      saveStatus.textContent = '未保存到草稿箱';
+      showToast('草稿箱暂不可用，请保留当前页面并稍后重试');
+    } else {
+      saveStatus.style.color = '#10b981';
+      saveStatus.textContent = '已保存';
+    }
   }
   function saveDraft(immediate = false) { if (isLoadingArticle) return; clearTimeout(saveTimer); if (immediate) persistNow(false); else saveTimer = setTimeout(() => persistNow(false), 180); }
   function buildExportHtml() { applyTypography(); if (window.FolioThemes && window.FolioThemes.serializeForExport) return window.FolioThemes.serializeForExport(editor.innerHTML, state.themeId, state, { platform: state.platform, targetWidth: 390, clampBleed: true }); const ff = FONT_MAP[state.fontFamily] || FONT_MAP.system; const wrapper = document.createElement('section'); wrapper.setAttribute('style', 'font-family:' + ff + ';font-size:' + state.fontSize + 'px;line-height:' + state.lineHeight + ';letter-spacing:' + state.letterSpacing + 'px;color:' + (state.bodyColor || '#2b2b2b') + ';padding:0 ' + (state.pagePadding ?? 22) + 'px;word-break:break-word;'); wrapper.innerHTML = editor.innerHTML; wrapper.querySelectorAll('[data-mp-raster]').forEach((el) => el.removeAttribute('data-mp-raster')); return wrapper.outerHTML; }
@@ -1048,7 +1081,7 @@ ${source}`;
   function applyUiTheme(dark) { document.body.classList.toggle('dark-mode', !!dark); try { localStorage.setItem('folio_ui_theme', dark ? 'dark' : 'light'); } catch {} }
   applyUiTheme(localStorage.getItem('folio_ui_theme') === 'dark');
   btnThemeMode?.addEventListener('click', () => { const next = !document.body.classList.contains('dark-mode'); applyUiTheme(next); showToast(next ? '已切换深色界面（文章预览保持真实白底）' : '已切换浅色界面'); });
-  document.getElementById('btnManualSave')?.addEventListener('click', () => { persistNow(true); showToast('已手动保存当前文章'); });
+  document.getElementById('btnManualSave')?.addEventListener('click', () => persistNow(true));
   window.FolioCore = { state, createDefaultState, createSampleArticleHtml, editor, articleTitle, countPlainWords, countWordsFromHtml, applyTypography, applyThemeColor, saveDraft, persistNow, pushUndo, captureSnapshot, applySnapshot, syncTitleHeight, syncRasterButton, clearConsistencyBar, showToast, markdownToHtml, buildGhostNumberHtml, hexToRgba, setPlatform, loadArticleRecord, getActiveArticle: () => activeArticle, saveHistorySnapshot };
   init();
 })();
