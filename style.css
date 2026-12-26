@@ -411,10 +411,10 @@ body.dark-mode .brand{color:#ffffff}
 
 .ai-img-ctrl.hidden,.ai-field.hidden{display:none !important}
 
-.brand{display:inline-flex;align-items:center;justify-content:center;background:#F7F1E6;color:#111111;padding:4px 8px;border-radius:6px;border:none;box-shadow:none;flex-shrink:0;margin-right:14px}
-.brand-svg{display:block;width:90px;height:36px;object-fit:contain}
-body.dark-mode .brand{background:#161B26;color:#ffffff}
-@media(max-width:720px){.brand{padding:3px 6px;margin-right:8px}.brand-svg{width:70px;height:28px}}
+.brand{display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#123D32;padding:0;border-radius:0;border:none;box-shadow:none;flex-shrink:0;margin-right:14px}
+.brand-svg{display:block;width:97px;height:39px;object-fit:contain}
+body.dark-mode .brand{background:transparent;color:#D0F0E3}
+@media(max-width:720px){.brand{padding:3px 6px;margin-right:8px}.brand-svg{width:76px;height:31px}}
 
 /* 导航和模板面板，不影响复制到公众号的内容 */
 .topbar .brand{margin-right:6px}
@@ -436,7 +436,7 @@ body.dark-mode .brand{background:#161B26;color:#ffffff}
 @media(min-width:901px) and (max-width:1000px){
   .topbar-center{display:none}
   .topbar .brand{margin:0;padding:3px 5px}
-  .brand-svg{width:80px;height:32px}
+  .brand-svg{width:86px;height:35px}
 }
 @media(max-width:900px){
   .topbar .brand{margin:0}
@@ -517,7 +517,10 @@ body.dark-mode {
 .topbar,.sidebar-left,.sidebar-right,.format-bar,.mobile-nav{
   border-color:var(--ui-line);color:var(--ui-ink)
 }
-.topbar .brand{border-radius:9px}
+.topbar .brand{position:relative;padding:0;border-radius:0}
+@media(min-width:901px){
+  .topbar .brand::after{content:"";position:absolute;right:-12px;top:50%;transform:translateY(-50%);width:1px;height:26px;background:var(--ui-line)}
+}
 .topbar .btn,.topbar .plat-btn,.topbar .mode-btn,.format-bar .fmt-btn,.sidebar-left .ptab{
   transition:background-color .15s,color .15s,box-shadow .15s;
 }
@@ -547,7 +550,7 @@ body.dark-mode {
 @media(min-width:901px){
   .topbar{height:64px;min-height:64px;padding-inline:18px}
   .topbar .btn{height:35px;font-size:13px;border-radius:9px}
-  .topbar .brand{margin-right:9px}
+  .topbar .brand{margin-right:16px}
   .topbar-right{gap:6px}
   .topbar-right #btnRedo{margin-right:5px}
   .topbar .btn.primary{padding-inline:15px}
@@ -593,6 +596,8 @@ body.dark-mode {
 .sidebar-right .mini-select,.sidebar-right input[type=number]{border-color:var(--ui-line)}
 @media(min-width:901px) and (max-width:1180px){
   .topbar{padding-inline:8px}.topbar-left,.topbar-right{gap:4px}
+  .topbar .brand{margin-right:12px}
+  .topbar .brand::after{right:-8px}
   .topbar .btn:not(.icon-btn){padding-inline:7px}
   .format-bar{padding:5px;gap:1px}.format-bar .fmt-btn{min-width:25px;padding-inline:4px}
   .format-bar .sep{margin-inline:2px}
@@ -632,8 +637,8 @@ body.mode-dual .split-resizer:hover{background:var(--ui-accent)}
 @media(max-width:410px){
   .topbar{padding-inline:7px;gap:4px}
   .topbar #btnBlocksToImg .ic{display:none}
-  .topbar .brand{padding:3px 4px}
-  .topbar .brand-svg{width:65px;height:26px}
+  .topbar .brand{padding:0}
+  .topbar .brand-svg{width:70px;height:28px}
 }
 @media(max-width:355px){
   .topbar #btnAiLayout .ic,.topbar #btnCopyWechat .ic{display:none}
