@@ -191,8 +191,20 @@
     updateStats(); window.FolioP1?.syncDualPreview?.();
   }
   function updateStats() { const bodyWords = countWordsFromHtml(editor.innerHTML), titleWords = countPlainWords(articleTitle.value), mins = Math.max(1, Math.ceil((bodyWords + titleWords) / 400)); wordCount.textContent = '正文 ' + bodyWords + ' 字 · 标题 ' + titleWords + ' 字 · 约 ' + mins + ' 分钟'; }
-  function snapshotPlatformRaster(plat) { const blocks = Array.from(editor.querySelectorAll('[data-mp-block="1"], blockquote, table')), idx = []; blocks.forEach((b, i) => { if (b.getAttribute('data-mp-raster') === '1') idx.push(i); }); platformConfigs[plat] = { ...(platformConfigs[plat] || {}), rasterIdx: idx }; }
-  function restorePlatformRaster(plat) { editor.querySelectorAll('[data-mp-raster="1"]').forEach((el) => el.removeAttribute('data-mp-raster')); const cfg = platformConfigs[plat]; if (cfg && Array.isArray(cfg.rasterIdx) && cfg.rasterIdx.length) { const blocks = Array.from(editor.querySelectorAll('[data-mp-block="1"], blockquote, table')); cfg.rasterIdx.forEach((i) => { if (blocks[i]) blocks[i].setAttribute('data-mp-raster', '1'); }); } syncRasterButton(); }
+  function snapshotPlatformRaster(plat) { const blocks = Array.from(editor.querySelectorAll('[data-mp-block="1"], blockquote, table')), idx = []; blocks.forEach((b, i) => { if (b.getAttribute('data-mp-raster') === '1') idx.push(i); }); const extra = Array.from(editor.querySelectorAll('[data-mp-raster="1"]')).filter(n => !blocks.includes(n));
+    const nodes = Array.from(editor.querySelectorAll('*'));
+    const rasterExtra = extra.map(n => ({ index: nodes.indexOf(n), tag: n.tagName, text: n.textContent.slice(0, 80) }));
+    platformConfigs[plat] = { ...(platformConfigs[plat] || {}), rasterIdx: idx, rasterExtra }; }
+  function restorePlatformRaster(plat) { editor.querySelectorAll('[data-mp-raster="1"]').forEach((el) => el.removeAttribute('data-mp-raster')); const cfg = platformConfigs[plat]; if (cfg && Array.isArray(cfg.rasterIdx) && cfg.rasterIdx.length) { const blocks = Array.from(editor.querySelectorAll('[data-mp-block="1"], blockquote, table')); cfg.rasterIdx.forEach((i) => { if (blocks[i]) blocks[i].setAttribute('data-mp-raster', '1'); }); }
+    if (cfg?.rasterExtra?.length) {
+      const nodes = editor.querySelectorAll('*');
+      cfg.rasterExtra.forEach(({index, tag, text}) => {
+        const n = nodes[index];
+        if (n?.tagName === tag && n.textContent.slice(0, 80) === text && !n.closest('[data-mp-raster]') && !n.querySelector('[data-mp-raster]')) n.setAttribute('data-mp-raster', '1');
+      });
+    }
+    syncRasterButton();
+  }
   function setPlatform(plat, { skipSave = false } = {}) { if (!plat) plat = 'wechat'; if (state.platform !== plat && !skipSave) snapshotPlatformRaster(state.platform); state.platform = plat; document.querySelectorAll('.plat-btn').forEach((b) => b.classList.toggle('active', b.dataset.platform === plat)); if (plat === 'wechat') { articleFrame.className = 'article-frame wechat-mode'; frameLabel.textContent = '微信公众号预览（手机端）'; } else { articleFrame.className = 'article-frame toutiao-mode'; frameLabel.textContent = '今日头条预览（宽屏模式）'; } if (!skipSave) { restorePlatformRaster(plat); saveDraft(true); } }
   let saveTimer = null;
   async function persistNow(manual = false) {
@@ -242,6 +254,7 @@
     if (tag === 'UL' || tag === 'OL') return { kind: 'list', label: '列表正文', isBody: true };
     if (tag === 'HR') return { kind: 'divider', label: '分隔线', isBody: false };
     if (isChapterOrBodyContainer(el)) return { kind: 'chapter', label: '章节正文容器（禁止整块转图）', isBody: true };
+    if (hasCardStyle(el)) return { kind: 'card', label: '信息卡片', isBody: false };
     if (el.getAttribute('data-mp-block') === '1') {
       const words = countPlainWords(el.textContent);
       const isCard = el.hasAttribute('data-mp-soft-bg') || el.hasAttribute('data-mp-border-top') || /background\s*:/.test((el.getAttribute('style') || '').toLowerCase());
@@ -267,10 +280,13 @@
       if (words === 0 && !el.querySelector('img') && el.tagName !== 'HR') return;
       const meta = classifyTopLevelBlock(el);
       const isMarked = el.getAttribute('data-mp-raster') === '1' || !!el.querySelector('[data-mp-raster="1"]');
-      const willRaster = activeRasterSet.has(el) || Array.from(el.querySelectorAll('[data-mp-raster="1"]')).some((c) => activeRasterSet.has(c));
-      if (willRaster) { rasterTextWords += words; if (meta.isBody || isChapterOrBodyContainer(el)) bodyRasterWarning = true; }
+      const targets = activeRasterSet.has(el) ? [el] : Array.from(el.querySelectorAll('[data-mp-raster="1"]')).filter(n => activeRasterSet.has(n));
+      const willRaster = targets.length > 0;
+      const imageWords = targets.reduce((sum, n) => sum + [...headingPrefix(n), n].reduce((total, part) => total + countPlainWords(part.textContent), 0), 0);
+      rasterTextWords += imageWords;
+      if (targets.some(n => classifyTopLevelBlock(n).isBody || isChapterOrBodyContainer(n))) bodyRasterWarning = true;
       const canToggleRaster = effectiveMode === 'visual' ? (!el.querySelector('img') && el.tagName !== 'HR') : (effectiveMode === 'hybrid' ? isAllowedHybridRaster(el) : false);
-      blocks.push({ idx, el, label: meta.label, kind: meta.kind, isBody: meta.isBody, words, snippet: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 46), isMarked, willRaster, canToggleRaster });
+      blocks.push({ idx, el, imageWords, label: meta.label, kind: meta.kind, isBody: meta.isBody, words, snippet: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 46), isMarked, willRaster, canToggleRaster });
     });
     let nativePreviewHtml = '', exportedRealTextWords = Math.max(0, sourceTotalWords - rasterTextWords), nativeTextLoss = 0;
     if (effectiveMode === 'native') {
@@ -320,7 +336,9 @@
           const { dataUrl } = await renderElementToPng(origEl);
           const p = document.createElement('p'); p.setAttribute('style', 'margin:18px 0;text-align:center;');
           const imgEl = document.createElement('img'); imgEl.src = dataUrl; imgEl.alt = altText; imgEl.setAttribute('style', 'max-width:100%;height:auto;display:block;margin:0 auto;');
-          p.appendChild(imgEl); clonedTargets[i].replaceWith(p);
+          p.appendChild(imgEl);
+          headingPrefix(clonedTargets[i]).forEach(n => n.remove());
+          clonedTargets[i].replaceWith(p);
         } catch (e) { console.warn('Rasterize on copy failed:', e); }
       }
       html = plan.plat === 'toutiao'
@@ -408,10 +426,10 @@
         pubPreviewStage.innerHTML = '';
         p.blocks.forEach((b) => {
           const row = document.createElement('div'); row.className = 'pub-struct-row';
-          const badge = b.kind === 'orig-img' ? '<span class="pub-tag orig-img">原图保留</span>' : (b.willRaster ? '<span class="pub-tag ' + (b.isBody ? 'danger' : 'raster') + '">将转为图片 (' + b.words + '字)</span>' : '<span class="pub-tag text">真实文字 (' + b.words + '字)</span>');
+          const badge = b.kind === 'orig-img' ? '<span class="pub-tag orig-img">原图保留</span>' : (b.willRaster ? '<span class="pub-tag ' + (b.isBody ? 'danger' : 'raster') + '">转图部分 (' + b.imageWords + '字)</span>' : '<span class="pub-tag text">真实文字 (' + b.words + '字)</span>');
           row.innerHTML = '<div style="min-width:0;flex:1;"><div style="font-weight:600;color:#111827;">#' + (b.idx + 1) + ' ' + b.label + '</div><div style="font-size:11.5px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (b.snippet || '（图片/分隔线）').replace(/</g, '&lt;') + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' + badge + (b.canToggleRaster ? '<label style="font-size:11.5px;cursor:pointer;display:flex;align-items:center;gap:4px;"><input type="checkbox" ' + (b.willRaster ? 'checked' : '') + ' data-toggle-bidx="' + b.idx + '" />转图</label>' : '') + '</div>';
           const cb = row.querySelector('input[data-toggle-bidx]');
-          if (cb) cb.addEventListener('change', () => { if (cb.checked) b.el.setAttribute('data-mp-raster', '1'); else b.el.removeAttribute('data-mp-raster'); syncRasterButton(); saveDraft(); renderPublishCheckModal(); });
+          if (cb) cb.addEventListener('change', () => { if (cb.checked) b.el.setAttribute('data-mp-raster', '1'); else b.el.removeAttribute('data-mp-raster'); b.el.querySelectorAll('[data-mp-raster]').forEach(n => n.removeAttribute('data-mp-raster')); syncRasterButton(); saveDraft(); renderPublishCheckModal(); });
           pubPreviewStage.appendChild(row);
         });
       }
@@ -588,7 +606,9 @@
     const targetW = 390, scale = 3;
     const probe = document.createElement('div');
     probe.style.cssText = `position:fixed;left:-9999px;top:0;width:${targetW}px;padding:0;margin:0;background:#ffffff;box-sizing:border-box;`;
-    const clone = el.cloneNode(true);
+    const prefix = headingPrefix(el);
+    const clone = prefix.length ? document.createElement('section') : el.cloneNode(true);
+    if (prefix.length) clone.append(...[...prefix, el].map(n => n.cloneNode(true)));
     clone.removeAttribute('data-mp-raster');
     clone.style.margin = '0';
     clone.style.width = targetW + 'px';
@@ -631,27 +651,35 @@
     return { dataUrl: canvas.toDataURL('image/png'), width: targetW };
   }
 
+  function hasCardStyle(el) {
+    const bg = el.style.backgroundColor;
+    return el.hasAttribute('data-mp-soft-bg') || el.hasAttribute('data-mp-border-top') ||
+      (!!bg && !['transparent','rgba(0, 0, 0, 0)'].includes(bg)) || !!el.style.backgroundImage && el.style.backgroundImage !== 'none';
+  }
+  // The AI layout emits the section number and English kicker as siblings.
+  // Group them only in the exported image, leaving the editable DOM intact.
+  function headingPrefix(el) {
+    if (!el.matches('h1,h2,h3,h4')) return [];
+    const label = el.previousElementSibling, num = label?.previousElementSibling;
+    if (!num || !num.matches('div,p') || !label.matches('div,p') ||
+        !/^\d{1,3}$/.test(num.textContent.trim()) || !/^[A-Z][A-Z &-]{1,44}$/.test(label.textContent.trim()) ||
+        num.children.length || label.children.length || parseFloat(num.style.fontSize || 0) < 28 ||
+        num.hasAttribute('data-mp-raster') || label.hasAttribute('data-mp-raster')) return [];
+    return [num, label];
+  }
   function findLeafDecorativeBlocks() {
-    function isDecorativeCandidate(el) {
-      if (!el || el.nodeType !== 1 || el.querySelector('img')) return false;
-      if (isChapterOrBodyContainer(el)) return false;
-      const textLen = countPlainWords(el.textContent);
-      const rect = el.getBoundingClientRect();
-      if (textLen === 0 || textLen > 180 || rect.height > 260) return false;
-      const tag = el.tagName;
-      if (tag === 'TABLE' || tag === 'BLOCKQUOTE' || tag === 'ASIDE') return true;
-      if (el.getAttribute('data-mp-block') === '1') {
-        return el.hasAttribute('data-mp-soft-bg') || el.hasAttribute('data-mp-border-top') || /background\s*:/.test((el.getAttribute('style') || '').toLowerCase());
-      }
-      return false;
-    }
     const blocks = [];
     function walk(parent) {
-      for (const el of Array.from(parent.children)) {
-        if (isDecorativeCandidate(el)) {
-          if (Array.from(el.children).some((ch) => isDecorativeCandidate(ch))) walk(el);
-          else blocks.push(el);
-        } else if (el.children && el.children.length > 0 && !isChapterOrBodyContainer(el)) {
+      for (const el of parent.children) {
+        if (!el.matches('div,section,article,header,aside,blockquote,table,p,h1,h2,h3,h4')) continue;
+        const len = countPlainWords(el.textContent);
+        const compact = len > 0 && len <= 180 && !el.querySelector('img') &&
+          !isChapterOrBodyContainer(el) && el.getBoundingClientRect().height <= 260;
+        const heading = el.matches('h1,h2,h3,h4') || (len <= 55 &&
+          (el.hasAttribute('data-mp-border-left') || el.hasAttribute('data-mp-border-bottom-soft')));
+        if (compact && (heading || hasCardStyle(el) || el.matches('aside,blockquote,table'))) {
+          blocks.push(el);
+        } else if (el.matches('div,section,article,header,aside,blockquote')) {
           walk(el);
         }
       }
@@ -661,7 +689,7 @@
   }
   const btnPreviewRaster = document.getElementById('btnPreviewRaster'), rasterBadge = document.getElementById('rasterBadge');
   function syncRasterButton() { if (!btnBlocksToImg) return; const count = editor.querySelectorAll('[data-mp-raster="1"]').length; if (count > 0) { if (rasterBadge) { rasterBadge.textContent = String(count); rasterBadge.classList.remove('hidden'); } btnPreviewRaster?.classList.remove('hidden'); } else { if (rasterBadge) { rasterBadge.textContent = '0'; rasterBadge.classList.add('hidden'); } btnPreviewRaster?.classList.add('hidden'); } }
-  if (btnBlocksToImg) { btnBlocksToImg.addEventListener('click', () => { pushUndo(true); const existing = editor.querySelectorAll('[data-mp-raster="1"]'); if (existing.length > 0) { existing.forEach((el) => el.removeAttribute('data-mp-raster')); syncRasterButton(); saveDraft(true); showToast('已取消转图标记，复制时将输出纯 HTML'); return; } const blocks = findLeafDecorativeBlocks(); if (!blocks.length) { showToast('没有找到需要转图的章节标题或色块卡片'); return; } blocks.forEach((b) => b.setAttribute('data-mp-raster', '1')); syncRasterButton(); saveDraft(true); showToast('已标记 ' + blocks.length + ' 块转图（文字仍可编辑）'); }); }
+  if (btnBlocksToImg) { btnBlocksToImg.addEventListener('click', () => { pushUndo(true); const existing = editor.querySelectorAll('[data-mp-raster="1"]'); if (existing.length > 0) { existing.forEach((el) => el.removeAttribute('data-mp-raster')); syncRasterButton(); saveDraft(true); showToast('已取消转图标记，复制时将输出纯 HTML'); return; } const blocks = findLeafDecorativeBlocks(); if (!blocks.length) { showToast('没有找到需要转图的章节标题或色块卡片'); return; } blocks.forEach((b) => b.setAttribute('data-mp-raster', '1')); if (state.platform === 'toutiao') state.toutiaoMode = 'visual'; syncRasterButton(); saveDraft(true); showToast('已标记 ' + blocks.length + ' 块转图（文字仍可编辑）'); }); }
   const rasterPreviewModal = document.getElementById('rasterPreviewModal'), rasterPreviewBody = document.getElementById('rasterPreviewBody'), imgLightbox = document.getElementById('imgLightbox'), imgLightboxImg = document.getElementById('imgLightboxImg'), imgLightboxInfo = document.getElementById('imgLightboxInfo');
   let rasterItemsCache = [], rasterZoomMode = 'fit';
   const closeRasterPreview = () => rasterPreviewModal?.classList.add('hidden');
