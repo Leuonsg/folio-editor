@@ -227,7 +227,10 @@
       if (tag === 'IMG') { decls.push('width:' + (node.style.width || '100%')); decls.push('max-width:100%'); decls.push('height:auto'); }
       else if (tag === 'TABLE') { decls.push('width:100%'); }
       else if (tag === 'HR') { decls.push('width:' + (t.id === 'air' ? '32px' : (t.id === 'atlas' ? '45px' : '100%'))); decls.push('height:0'); }
-      else if (tag === 'SPAN' && node.parentElement && node.parentElement.tagName === 'H2' && t.id === 'air') { decls.push('width:25px'); }
+      // Keep the number's minimum width without constraining heading text on paste.
+      else if (t.id === 'air' && node.matches('h2 > span[data-mp-section-number]')) {
+        decls.push('min-width:25px','max-width:100%');
+      }
       decls.push('box-sizing:border-box');
       if (decls.length) out.setAttribute('style', decls.join(';'));
       Array.from(node.childNodes).forEach(ch => { const m = cloneWithInlineStyles(ch); if (m) out.appendChild(m); });
