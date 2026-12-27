@@ -179,7 +179,14 @@
 
   function countPlainWords(text) { return String(text || '').replace(/[\u00A0\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, '').length; }
   function countWordsFromHtml(html) { if (!html) return 0; const tmp = document.createElement('div'); tmp.innerHTML = html; tmp.querySelectorAll('script, style, [aria-hidden="true"], [data-mp-decor="1"]').forEach((n) => n.remove()); return countPlainWords(tmp.textContent || ''); }
+  function markSectionNumbers(root) {
+    for (const part of root.querySelectorAll('h2 > span')) {
+      const number = !part.children.length && /^\d{1,3}$/.test(part.textContent.trim());
+      part.toggleAttribute('data-mp-section-number', number);
+    }
+  }
   function applyTypography() {
+    markSectionNumbers(editor);
     state.themeId = window.FolioThemes ? window.FolioThemes.normalizeThemeId(state.themeId) : (state.themeId || 'air');
     const articlePaper = document.getElementById('articlePaper');
     if (window.FolioThemes && articlePaper) {
@@ -780,6 +787,60 @@
   document.getElementById('btnMoreMenu')?.addEventListener('click', (e) => { e.stopPropagation(); moreDropdown.classList.toggle('hidden'); });
   document.addEventListener('click', () => moreDropdown?.classList.add('hidden'));
 
+  // Only match standalone design labels. Preserve source wording and product names.
+  const labelKey = text => text.normalize('NFKC').toLowerCase().replace(/[\s·•|:：/_—–-]+/g, '');
+  function isStyleLabel(text, original, preset = '') {
+    if (!text.trim() || text.length > 120) return false;
+    const key = labelKey(text);
+    if (!key || original.includes(key)) return false;
+    return (preset && key === preset) ||
+      /^(?:apple(?:keynote)?(?:style|inspired)?(?:minimalist|minimalism|minimal|keynote|style)|swiss(?:international)?(?:grid|style|design)|nordic(?:forest)?(?:minimalist|minimalism)|newyorker(?:style|vintage))(?:style|design|edition|insights?|guide|report|journal|brief|layout|aesthetic|review|magazine|special)*$/.test(key) ||
+      /^(?:苹果(?:发布会)?极简(?:大字报)?|北欧森林极简|瑞士国际主义网格|复古报刊专栏|红黑震撼曝光|极简杂志|极客科技|经典公众号干货)(?:风格|风|版式|排版)$/.test(key);
+  }
+  function styleLabels(root, original = '', preset = '') {
+    const nodes = [];
+    for (const n of root.querySelectorAll('section,div,p,small,span,strong,b,em,header,h1,h2,h3,h4,h5,h6')) {
+      if (n.querySelector('img,svg,video,a,table,pre,code') || n.closest('pre,code,a')) continue;
+      if (nodes.some(parent=>parent.contains(n))) continue;
+      // The numbered kicker is sometimes a separate span next to the section number.
+      if (n.matches('h2 > span,h3 > span,h2 > small,h3 > small') &&
+          /^\d{1,3}$/.test(n.previousElementSibling?.textContent.trim() || '') &&
+          /^(?:HOW TO [A-Z ]+|WHO (?:CAN|IS|ARE) [A-Z ]+|WHO|SECTION \d+\s*[·•|]\s*INSIGHT)$/i.test(n.textContent.trim()) &&
+          !original.includes(labelKey(n.textContent))) {
+        nodes.push(n);
+        continue;
+      }
+      if (!isStyleLabel(n.textContent, original, preset)) continue;
+      // Never cut a phrase out of a longer line of prose.
+      if (n.matches('span,small,strong,b,em') && !['block','flex'].includes(n.style.display)) {
+        const boundary = step => {
+          let el=n[step];
+          while(el && el.nodeType===3 && !el.textContent.trim()) el=el[step];
+          return !el || el.nodeType===1 && el.matches('br,section,div,p,header,h1,h2,h3,h4,h5,h6');
+        };
+        if (!boundary('previousSibling') || !boundary('nextSibling')) continue;
+      }
+      nodes.push(n);
+    }
+    return nodes;
+  }
+  const cleanLabels = document.createElement('button');
+  cleanLabels.className='menu-item';
+  cleanLabels.id='cleanStyleLabels';
+  cleanLabels.textContent='清除风格标签';
+  document.getElementById('btnOpenClean').after(cleanLabels);
+  cleanLabels.addEventListener('click', () => {
+    const nodes = styleLabels(editor);
+    if (!nodes.length) return showToast('未发现独立的风格标签');
+    const labels = [...new Set(nodes.map(n=>n.textContent.trim()))];
+    if (!confirm('以下文字会从当前草稿中移除，确认它们不属于原文吗？\n\n'+labels.join('\n'))) return;
+    saveHistorySnapshot('清除风格标签前');
+    pushUndo(true);
+    nodes.forEach(n=>n.remove());
+    syncRasterButton(); clearConsistencyBar(); lastSnapshot=captureSnapshot(); saveDraft(true);
+    showToast('已清除 '+nodes.length+' 处风格标签，可撤销');
+  });
+
   function renderHistoryModal() {
     const list = loadHistory();
     if (historyCountEl) historyCountEl.textContent = String(list.length);
@@ -834,7 +895,7 @@
   document.getElementById('mdApply').addEventListener('click', () => { if (mdInput.value.trim()) { saveHistorySnapshot('导入 Markdown 前'); pushUndo(true); editor.innerHTML = markdownToHtml(mdInput.value); applyTypography(); syncTitleHeight(); syncRasterButton(); clearConsistencyBar(); lastSnapshot = captureSnapshot(); saveDraft(true); showToast('Markdown 已自动转为排版'); } closeMd(); });
 
   let typingUndoTimer = null;
-  editor.addEventListener('input', () => { updateStats(); syncRasterButton(); saveDraft(); clearTimeout(typingUndoTimer); typingUndoTimer = setTimeout(() => pushUndo(), 600); });
+  editor.addEventListener('input', () => { markSectionNumbers(editor); updateStats(); syncRasterButton(); saveDraft(); clearTimeout(typingUndoTimer); typingUndoTimer = setTimeout(() => pushUndo(), 600); });
   articleTitle.addEventListener('input', () => { updateStats(); saveDraft(); clearTimeout(typingUndoTimer); typingUndoTimer = setTimeout(() => pushUndo(), 600); });
 
   const imgTools = document.getElementById('imgTools');
@@ -949,11 +1010,13 @@
       '苹果发布会极简大字报风：大留白、超高对比度大字金句模块、简洁对比卡片，信息密度极低但视觉冲击力极强。',
       '北欧森林极简风：深墨绿(#14532d)主色 + 极浅鼠尾草绿(#f0fdf4)点缀，圆润小标签 + 干净无边框留白。'
     ];
-    const randomMood = AUTO_MOODS[Math.floor(Math.random() * AUTO_MOODS.length)];
+    const randomMood = AUTO_MOODS[Math.floor(Math.random() * AUTO_MOODS.length)].split('：').pop();
     const customReq = (aiCustomPromptInput && aiCustomPromptInput.value.trim()) || '';
+    const isPreset = Array.from(document.querySelectorAll('#customStylePresets option')).some(option=>option.value===customReq);
+    const visual = isPreset ? customReq.slice(customReq.indexOf('：')+1) : customReq;
     const STYLE_PROMPTS = {
       auto: `【AI 自由创意艺术指导模式】\n- 本次设计灵感方向：${randomMood}\n- 严禁套用千篇一律的浅灰底旧模板，请大胆按上述美学方向重新设计整篇视觉语言。`,
-      magazine: `【极简杂志风】\n- 使用 64px 浅灰幽灵大数字 + 负边距英文眉题 + 20px 黑粗中文题 + 1px 发丝线作为章节标题，正文克制留白。`,
+      magazine: `【极简杂志风】\n- 使用 64px 浅灰幽灵大数字 + 20px 黑粗中文题 + 1px 发丝线作为章节标题，正文克制留白。`,
       wechat: `【经典公众号干货风】\n- 章节使用左侧 4px 主题色竖线标题，重点处使用浅底色划重点卡片和金句卡。`,
       toutiao: `【今日头条爆款阅读风】\n- 段落简短，章节使用序号徽章+下划线，要点用圆底数字列表。`,
       tech: `【极客科技 / 测评风】\n- 章节使用深色极客胶囊标签(#111827)，提炼核心参数对比卡片。`,
@@ -971,7 +1034,7 @@
     const optPolish = !!document.getElementById('optPolish')?.checked;
     const optGenTitle = !!document.getElementById('optGenTitle')?.checked;
     const optEmoji = !!document.getElementById('optAddEmoji')?.checked;
-    const rules = [];
+    const rules = ['章节编号和中文标题放在同一行同一个 h2 内，编号后留一个空格。不要将标题文字放进固定窄列，不要强制拆分单词。','视觉指令只用于控制颜色、字号、间距与构图。禁止把风格名、模板名、设计说明写入标题或正文。不要新增中英文眉题、装饰文字、口号或翻译。保留原文所有英文、品牌名和标题。'];
     if (optStrict) rules.push('【最高优先级：严格保留原文】严禁擅自增加、删除、修改正文任何字词、数字、日期、金额、专有名词或段落顺序！只做 HTML 视觉排版。');
     if (optHeadings) rules.push('自动识别文章中的章节标题并套用标题样式。');
     if (optHighlight) rules.push('对原文中的核心观点/关键数据使用加粗或强调色突出。');
@@ -983,7 +1046,7 @@
 1. 必须100%使用内联 style 属性（兼容微信公众号和今日头条后台），绝对不要输出 <html>、<head>、<body>、<style> 或 Markdown 代码块标记。
 2. 严格使用标准语义 HTML 标签：一级章节标题必须使用 <h2>，二级章节标题必须使用 <h3>，普通正文必须使用 <p>，引用必须使用 <blockquote>，列表必须使用 <ul>/<ol>/<li>。严禁单纯使用 <div> 靠字号/字重模拟标题！每个独立卡片可带 data-mp-block="1" 属性，但严禁将普通正文段落 <p> 嵌套在章节标题容器内部。
 3. 风格规范：
-${styleDesc}${customReq ? `\n\n【用户特别指定的视觉要求】：\n${customReq}` : ''}
+${styleDesc.replace(/^【[^】]+】/,'')}${visual ? `\n\n【用户特别指定的视觉要求】：\n${visual}` : ''}
 4. 排版与原文保护规则：
 - ${rules.join('\n- ')}
 5. ${optGenTitle ? '第一行用注释给出建议的文章标题，格式：<!--TITLE:文章标题-->，紧接着直接输出正文 HTML。' : '如果原文第一行是标题请用 <!--TITLE:原标题--> 标出，不要擅自改写标题。'}
@@ -1009,6 +1072,16 @@ ${source}`;
       out = out.replace(/^```html\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
       let extractedTitle = ''; const titleMatch = out.match(/<!--\s*TITLE:(.*?)\s*-->/i);
       if (titleMatch && titleMatch[1].trim()) { extractedTitle = titleMatch[1].trim(); out = out.replace(titleMatch[0], '').trim(); }
+      const original=labelKey(source+' '+articleTitle.value);
+      const preset=isPreset ? labelKey(customReq.split('：')[0]) : '';
+      if (isStyleLabel(extractedTitle,original,preset)) extractedTitle='';
+      const fragment=document.createElement('template');
+      fragment.innerHTML=out;
+      const labels=styleLabels(fragment.content,original,preset);
+      if(labels.length){
+        labels.forEach(n=>n.remove());
+        out=fragment.content.textContent.trim()||fragment.content.querySelector('img') ? fragment.innerHTML : '';
+      }
       if (!out) throw new Error('AI 返回内容为空');
       closeAiModal(); openAiPreviewModal({ source, outTitle: extractedTitle || articleTitle.value, outHtml: out, srcWords });
     } catch (err) { setAiStatus('排版失败：' + err.message, true); } finally { aiRunBtn.disabled = false; }
