@@ -296,11 +296,18 @@
     tmp.querySelectorAll('[contenteditable]').forEach((n) => n.removeAttribute('contenteditable'));
     tmp.querySelectorAll('[data-mp-raster]').forEach((n) => n.removeAttribute('data-mp-raster'));
     const out = document.createElement('div');
+    function nativeImage(node) {
+      const im = document.createElement('img');
+      for (const attr of ['src','alt']) if (node.hasAttribute(attr)) im.setAttribute(attr,node.getAttribute(attr));
+      im.style.cssText = 'max-width:100%;height:auto;display:block;margin:12px auto;';
+      return im;
+    }
     function cleanInlineTextHtml(node) {
       const clone = node.cloneNode(true);
       clone.querySelectorAll('*').forEach((el) => {
         const tag = el.tagName;
-        if (tag === 'STRONG' || tag === 'B' || tag === 'EM' || tag === 'I' || tag === 'U' || tag === 'S' || tag === 'CODE' || tag === 'BR' || tag === 'A') {
+        if (tag === 'IMG') { el.replaceWith(nativeImage(el)); }
+        else if (tag === 'STRONG' || tag === 'B' || tag === 'EM' || tag === 'I' || tag === 'U' || tag === 'S' || tag === 'CODE' || tag === 'BR' || tag === 'A') {
           const href = tag === 'A' ? el.getAttribute('href') : null;
           Array.from(el.attributes).forEach((a) => el.removeAttribute(a.name));
           if (href) { el.setAttribute('href', href); el.setAttribute('target', '_blank'); }
@@ -362,16 +369,20 @@
       }
       if (tag === 'HR') { out.appendChild(document.createElement('hr')); return; }
       if (tag === 'IMG') {
-        const p = document.createElement('p'); const im = document.createElement('img');
-        if (node.getAttribute('src')) im.setAttribute('src', node.getAttribute('src'));
-        if (node.getAttribute('alt')) im.setAttribute('alt', node.getAttribute('alt'));
-        im.setAttribute('style', 'max-width:100%;height:auto;display:block;margin:12px auto;');
-        p.appendChild(im); out.appendChild(p); return;
+        const p = document.createElement('p');
+        p.appendChild(nativeImage(node)); out.appendChild(p); return;
       }
       if (tag === 'FIGURE') {
-        const img = node.querySelector('img'); const cap = node.querySelector('figcaption');
-        if (img) emitNode(img);
-        if (cap && (cap.textContent || '').trim()) { const p = document.createElement('p'); p.setAttribute('style', 'font-size:13px;color:#6b7280;text-align:center;'); p.textContent = cap.textContent.trim(); out.appendChild(p); }
+        // Figures can contain multiple illustrations and real paragraphs.
+        Array.from(node.childNodes).forEach(emitNode);
+        return;
+      }
+      if (tag === 'FIGCAPTION' && !node.querySelector('img')) {
+        if (!node.textContent.trim()) return;
+        const p = document.createElement('p');
+        p.style.cssText = 'font-size:13px;color:#6b7280;text-align:center;';
+        p.innerHTML = cleanInlineTextHtml(node);
+        out.appendChild(p);
         return;
       }
       if (tag === 'PRE') { const pre = document.createElement('pre'); pre.textContent = node.textContent || ''; out.appendChild(pre); return; }
