@@ -303,7 +303,7 @@ body.dark-mode .ai-tip-banner{background:var(--surface-2);color:var(--muted);bor
 .air figure{margin:28px 0}
 .air .lead{font:16px/2 var(--sans);color:#50615b}
 .air h2{margin:40px 0 18px;letter-spacing:.8px}
-.air h2 span{display:block;width:25px;border-top:2px solid var(--accent);font:13px/2.3 var(--mono);color:var(--accent)}
+.air h2 > span[data-mp-section-number]{display:inline-block;margin-right:0.45em;width:fit-content;min-width:25px;max-width:100%;border-top:2px solid var(--accent);font:13px/2.3 var(--mono);color:var(--accent)}
 .air blockquote{padding:1px 0 1px 16px;border-left:2px solid #85b39e;color:#316251}
 .air hr{width:32px;border-width:2px}
 .air th{background:none;border-top:1px solid var(--line)}
