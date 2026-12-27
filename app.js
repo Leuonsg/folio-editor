@@ -272,8 +272,28 @@
     if (tag !== 'TABLE' && totalWords > 200) return true;
     return false;
   }
+  function hasOriginalImage(el) {
+    return el.matches('img,picture') || !!el.querySelector('img,picture');
+  }
+  // A saved mark can predate an image insertion. Never flatten the photo,
+  // its caption or the body inside a mixed card, even in visual mode.
+  function protectedRasterTarget(el) {
+    if (hasOriginalImage(el)) return true;
+    for (let parent = el.parentElement; parent && parent !== editor; parent = parent.parentElement) {
+      if ((parent.matches('figure,aside,blockquote,table,[data-mp-block="1"],[data-mp-border-left]') ||
+           hasCardStyle(parent) || parent.style.borderLeftWidth) && hasOriginalImage(parent)) {
+        return !el.matches('h1,h2,h3,h4') || parent.matches('figure');
+      }
+    }
+    return false;
+  }
+  function clearStaleRasterMarks() {
+    editor.querySelectorAll('[data-mp-raster="1"]').forEach(node => {
+      if (protectedRasterTarget(node)) node.removeAttribute('data-mp-raster');
+    });
+  }
   function isAllowedHybridRaster(el) {
-    if (!el || el.nodeType !== 1 || el.querySelector('img')) return false;
+    if (!el || el.nodeType !== 1 || protectedRasterTarget(el)) return false;
     if (isChapterOrBodyContainer(el)) return false;
     const tag = el.tagName;
     if (tag === 'TABLE' || tag === 'BLOCKQUOTE' || tag === 'ASIDE') return true;
@@ -287,6 +307,7 @@
   function classifyTopLevelBlock(el) {
     if (!el || el.nodeType !== 1) return { kind: 'text', label: '普通正文', isBody: true };
     const tag = el.tagName;
+    if (hasOriginalImage(el) && countPlainWords(el.textContent)) return { kind: 'mixed', label: '图文卡片（保留原图与文字）', isBody: false };
     if (tag === 'IMG' || (tag === 'FIGURE' && el.querySelector('img')) || (el.querySelector('img') && countPlainWords(el.textContent) < 40)) return { kind: 'orig-img', label: '原始图片', isBody: false };
     if (tag === 'TABLE' || el.querySelector('table')) return { kind: 'table', label: '数据表格', isBody: false };
     const hLvl = window.FolioThemes?.detectHeadingLevel ? window.FolioThemes.detectHeadingLevel(el) : ((tag === 'H1' || tag === 'H2') ? 2 : (tag === 'H3' ? 3 : 0)); if (hLvl > 0) return { kind: 'heading', label: hLvl === 3 ? '二级标题 (H3)' : '章节标题 (H2)', isBody: false };
@@ -309,6 +330,7 @@
     const effectiveMode = plat === 'toutiao' ? (mode || state.toutiaoMode || 'native') : 'wechat';
     const sourceTotalWords = countWordsFromHtml(editor.innerHTML);
     const origImgCount = editor.querySelectorAll('img').length;
+    syncRasterButton();
     const allMarkedNodes = Array.from(editor.querySelectorAll('[data-mp-raster="1"]'));
     const activeRasterSet = new Set();
     if (effectiveMode === 'hybrid') allMarkedNodes.forEach((n) => { if (isAllowedHybridRaster(n)) activeRasterSet.add(n); });
@@ -325,7 +347,7 @@
       const imageWords = targets.reduce((sum, n) => sum + [...headingPrefix(n), n].reduce((total, part) => total + countPlainWords(part.textContent), 0), 0);
       rasterTextWords += imageWords;
       if (targets.some(n => classifyTopLevelBlock(n).isBody || isChapterOrBodyContainer(n))) bodyRasterWarning = true;
-      const canToggleRaster = effectiveMode === 'visual' ? (!el.querySelector('img') && el.tagName !== 'HR') : (effectiveMode === 'hybrid' ? isAllowedHybridRaster(el) : false);
+      const canToggleRaster = effectiveMode === 'visual' ? (!protectedRasterTarget(el) && el.tagName !== 'HR') : (effectiveMode === 'hybrid' ? isAllowedHybridRaster(el) : false);
       blocks.push({ idx, el, imageWords, label: meta.label, kind: meta.kind, isBody: meta.isBody, words, snippet: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 46), isMarked, willRaster, canToggleRaster });
     });
     let nativePreviewHtml = '', exportedRealTextWords = Math.max(0, sourceTotalWords - rasterTextWords), nativeTextLoss = 0;
@@ -494,7 +516,7 @@
   });
   pubConfirmCopyBtn?.addEventListener('click', async () => { const plan = analyzePublishPlan(state.toutiaoMode || 'native'); const ok = await executeFinalCopy(plan); if (ok) closePublishCheck(); });
   async function copyToWechat() {
-    applyTypography();
+    applyTypography(); syncRasterButton();
     if (state.platform === 'toutiao' || editor.querySelectorAll('[data-mp-raster="1"]').length > 0) { openPublishCheckModal(); return; }
     const plan = analyzePublishPlan('wechat');
     await executeFinalCopy(plan);
@@ -643,6 +665,7 @@
 
   const btnBlocksToImg = document.getElementById('btnBlocksToImg');
   async function renderElementToPng(el) {
+    if (protectedRasterTarget(el)) throw Error('图文内容保留原图和文字');
     const targetW = 390, scale = 3;
     const probe = document.createElement('div');
     probe.style.cssText = `position:fixed;left:-9999px;top:0;width:${targetW}px;padding:0;margin:0;background:#ffffff;box-sizing:border-box;`;
@@ -713,7 +736,7 @@
       for (const el of parent.children) {
         if (!el.matches('div,section,article,header,aside,blockquote,table,p,h1,h2,h3,h4')) continue;
         const len = countPlainWords(el.textContent);
-        const compact = len > 0 && len <= 180 && !el.querySelector('img') &&
+        const compact = len > 0 && len <= 180 && !protectedRasterTarget(el) &&
           !isChapterOrBodyContainer(el) && el.getBoundingClientRect().height <= 260;
         const heading = el.matches('h1,h2,h3,h4') || (len <= 55 &&
           (el.hasAttribute('data-mp-border-left') || el.hasAttribute('data-mp-border-bottom-soft')));
@@ -728,8 +751,8 @@
     return blocks;
   }
   const btnPreviewRaster = document.getElementById('btnPreviewRaster'), rasterBadge = document.getElementById('rasterBadge');
-  function syncRasterButton() { if (!btnBlocksToImg) return; const count = editor.querySelectorAll('[data-mp-raster="1"]').length; if (count > 0) { if (rasterBadge) { rasterBadge.textContent = String(count); rasterBadge.classList.remove('hidden'); } btnPreviewRaster?.classList.remove('hidden'); } else { if (rasterBadge) { rasterBadge.textContent = '0'; rasterBadge.classList.add('hidden'); } btnPreviewRaster?.classList.add('hidden'); } }
-  if (btnBlocksToImg) { btnBlocksToImg.addEventListener('click', () => { pushUndo(true); const existing = editor.querySelectorAll('[data-mp-raster="1"]'); if (existing.length > 0) { existing.forEach((el) => el.removeAttribute('data-mp-raster')); syncRasterButton(); saveDraft(true); showToast('已取消转图标记，复制时将输出纯 HTML'); return; } const blocks = findLeafDecorativeBlocks(); if (!blocks.length) { showToast('没有找到需要转图的章节标题或色块卡片'); return; } blocks.forEach((b) => b.setAttribute('data-mp-raster', '1')); if (state.platform === 'toutiao') state.toutiaoMode = 'visual'; syncRasterButton(); saveDraft(true); showToast('已标记 ' + blocks.length + ' 块转图（文字仍可编辑）'); }); }
+  function syncRasterButton() { clearStaleRasterMarks(); if (!btnBlocksToImg) return; const count = editor.querySelectorAll('[data-mp-raster="1"]').length; if (count > 0) { if (rasterBadge) { rasterBadge.textContent = String(count); rasterBadge.classList.remove('hidden'); } btnPreviewRaster?.classList.remove('hidden'); } else { if (rasterBadge) { rasterBadge.textContent = '0'; rasterBadge.classList.add('hidden'); } btnPreviewRaster?.classList.add('hidden'); } }
+  if (btnBlocksToImg) { btnBlocksToImg.addEventListener('click', () => { syncRasterButton(); pushUndo(true); const existing = editor.querySelectorAll('[data-mp-raster="1"]'); if (existing.length > 0) { existing.forEach((el) => el.removeAttribute('data-mp-raster')); syncRasterButton(); saveDraft(true); showToast('已取消转图标记，复制时将输出纯 HTML'); return; } const blocks = findLeafDecorativeBlocks(); if (!blocks.length) { showToast(editor.querySelector('img') ? '图文卡片保留原图和文字，没有其他可转图的组件' : '没有找到需要转图的章节标题或色块卡片'); return; } blocks.forEach((b) => b.setAttribute('data-mp-raster', '1')); if (state.platform === 'toutiao') state.toutiaoMode = 'visual'; syncRasterButton(); saveDraft(true); showToast('已标记 ' + blocks.length + ' 块转图（文字仍可编辑）'); }); }
   const rasterPreviewModal = document.getElementById('rasterPreviewModal'), rasterPreviewBody = document.getElementById('rasterPreviewBody'), imgLightbox = document.getElementById('imgLightbox'), imgLightboxImg = document.getElementById('imgLightboxImg'), imgLightboxInfo = document.getElementById('imgLightboxInfo');
   let rasterItemsCache = [], rasterZoomMode = 'fit';
   const closeRasterPreview = () => rasterPreviewModal?.classList.add('hidden');
@@ -753,6 +776,7 @@
   }
   document.getElementById('rasterZoomSwitch')?.addEventListener('click', (e) => { const btn = e.target.closest('.zbtn'); if (!btn) return; rasterZoomMode = btn.dataset.zoom; document.querySelectorAll('#rasterZoomSwitch .zbtn').forEach((b) => b.classList.toggle('active', b === btn)); renderRasterComparison(); });
   btnPreviewRaster?.addEventListener('click', async () => {
+    syncRasterButton();
     const nodes = Array.from(editor.querySelectorAll('[data-mp-raster="1"]')); if (!nodes.length) { showToast('当前没有已标记的转图组件'); return; }
     rasterPreviewBody.innerHTML = '<p style="text-align:center;color:#64748b;padding:24px;">正在渲染 3x 高清对比图，请稍候...</p>';
     rasterPreviewModal.classList.remove('hidden'); rasterItemsCache = [];
