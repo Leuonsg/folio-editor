@@ -1615,3 +1615,178 @@
   syncTypoInputsFromState();
   updateDraftsBadge();
 })();
+
+
+// Folio · Xiaohongshu card studio
+;(()=>{
+const switcher=document.querySelector('#platformSwitch')
+if(!switcher||document.querySelector('#redOpen'))return
+const openBtn=document.createElement('button')
+openBtn.id='redOpen';openBtn.type='button';openBtn.textContent='小红书';switcher.append(openBtn)
+const dlg=document.createElement('dialog')
+dlg.id='redStudio'
+dlg.innerHTML=`<style>
+#redOpen,#redMini{font:600 12px inherit;font-size:12px;color:var(--ui-accent,#186250);border:0;background:transparent;white-space:nowrap;padding:4px 8px;border-radius:6px;cursor:pointer}
+#redOpen:hover,#redMini:hover{background:#e1eee7;color:#124d40}
+#redMini{display:none}
+@media(max-width:1250px){.topbar-center{display:none!important}}
+@media(max-width:900px){#redMini{display:inline-block;padding:3px}.platform-switch{display:none!important}}
+@media(max-width:470px){.topbar .brand{display:none!important}}
+#redStudio{margin:auto;border:0;border-radius:19px;width:min(1010px,96vw);max-height:94dvh;background:#fff;color:#20342d;box-shadow:0 25px 95px #142d2838;font:14px/1.6 system-ui,sans-serif}
+#redStudio::backdrop{background:#10241f70;backdrop-filter:blur(4px)}
+#redStudio :is(button,input,textarea,select){font:inherit;border:1px solid #dbe3df;border-radius:9px;padding:8px 12px;color:inherit;background:white;min-width:0}
+#redStudio button{cursor:pointer;font-weight:550;white-space:nowrap}
+#redStudio button:hover{background:#eff6f2}
+#redStudio button:disabled{opacity:.42;cursor:default}
+#redStudio .main{background:#11624e;color:white}
+#redStudio .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#redStudio header{padding:16px 22px;border-bottom:1px solid #e8eeeb}
+#redStudio .grow{flex:1}
+#redStudio .split{display:grid;grid-template-columns:46% 54%}
+#redStudio .form{display:grid;gap:12px;padding:22px;align-content:start}
+#redStudio small{color:#60786f;font-size:12px}
+#redStudio textarea{resize:vertical;min-height:120px;height:clamp(135px,24vh,300px);line-height:1.8}
+#redStudio .stage{background:radial-gradient(#d8e0dc .8px,transparent .9px) 0 0/15px 15px,#f2f5f2;padding:22px;display:grid;justify-items:center;align-content:center;gap:15px}
+#redStudio canvas{width:min(100%,41vh,375px);height:auto;box-shadow:0 9px 24px #142d2820;border-radius:10px}
+#redStudio .theme{padding:5px 9px;font-size:13px}
+#redStudio .theme[aria-pressed=true]{border-color:#17614d;box-shadow:0 0 0 1px #17614d}
+#redStudio .theme i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;margin-right:5px;border:1px solid #0001}
+@media(max-width:720px){#redStudio .split{display:block}#redStudio .form{padding:14px}#redStudio header{padding:10px}#redStudio .stage{padding:15px}}
+</style>
+<header class="bar"><strong style="font-size:18px">小红书排版</strong><small class="grow">1080 × 1440 · PNG</small><button id="one">保存当前页</button><button class="main" id="all">全部打包</button><button id="closeRed" aria-label="关闭">×</button></header>
+<div class="split"><div class="form">
+<div class="bar"><b class="grow">笔记内容</b><button id="grab">从文章导入</button><button id="sample">试用示例</button></div>
+<input id="headline" placeholder="封面标题" aria-label="封面标题" maxlength="60">
+<textarea id="note" placeholder="粘贴正文，长文会自动分页。单独一行输入 --- 可指定换页。" aria-label="笔记正文"></textarea>
+<div class="bar"><small id="stats" class="grow"></small><button id="divide">插入分页</button><button id="copyRed">复制文案</button></div>
+<b>卡片风格</b><div class="bar" id="palette"></div>
+<div class="bar"><input class="grow" id="byline" maxlength="18" placeholder="署名或栏目（选填）" aria-label="署名"><select id="size" aria-label="正文字号"><option value="46">小字</option><option value="55" selected>标准</option><option value="67">大字</option></select></div>
+<small id="info" role="status">仅导入标题与纯文本。独立保存至此浏览器，不改变文章。</small>
+</div><div class="stage"><canvas width="1080" height="1440" aria-label="笔记卡片预览"></canvas><div class="bar"><button id="prev">←</button><b id="count"></b><button id="next">→</button></div></div></div>`
+document.body.append(dlg)
+const q=id=>dlg.querySelector('#'+id),cv=dlg.querySelector('canvas'),c=cv.getContext('2d'),themes=[
+['橘子汽水','#ffedb9','#44200e','#f98a36'],['薄荷','#d6f1e6','#103830','#66c7a9'],['莓果','#ffe1ea','#53213b','#ff8eaf'],['夜蓝','#162949','#f4f7ff','#4481cc']]
+const keys=['headline','note','byline','size'],store='folio.red.v1'
+let pos=0,index=0,pages=[],busy=false
+const chars=s=>Array.from(s).length, msg=s=>q('info').textContent=s
+const font=(px,bold=true)=>c.font=(bold?'bold ':'')+px+'px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'
+function lines(s,width){
+ const out=[];let line=''
+ for(const ch of s){
+ if(line&&c.measureText(line+ch).width>width){
+ const match=line.match(/[0-9]+(?:[.,][0-9]+)?$/)
+ if(match&&match.index>0&&/[0-9元天年月时分秒%]/.test(ch)){out.push(line.slice(0,match.index));line=match[0]+ch;continue}
+ if('，。！？、；：）”》…'.includes(ch)&&line.length>1){let a=Array.from(line),tail=a.pop();out.push(a.join(''));line=tail}
+ else{out.push(line);line=''}
+ }
+ line+=ch
+ }
+ if(line)out.push(line)
+ return out
+}
+function compose(){
+ const title=q('headline').value.trim(),size=+q('size').value
+ pages=title?[{title}]:[]
+ for(const part of q('note').value.split(/^ *--- *$/m)){
+ let rows=[],y=240; font(size,false)
+ for(const p of part.trim().split(/\n+/)){
+ if(!p.trim())continue
+ for(const line of lines(p.trim(),895)){
+ if(y+size>1240){pages.push({rows});rows=[];y=240}
+ rows.push({line,y});y+=size*1.52
+ }
+ y+=size*.51
+ }
+ if(rows.length)pages.push({rows})
+ }
+ pos=Math.min(pos,Math.max(0,pages.length-1))
+ const n=chars(clean())
+ q('stats').textContent=chars(title)+' 字标题 · '+n+' 字正文'
+ q('stats').style.color=n>1000||chars(title)>20?'#b84b21':''
+ draw()
+}
+function draw(){
+ const [name,bg,ink,accent]=themes[index],page=pages[pos]||{},num=String(pos+1).padStart(2,'0')
+ c.fillStyle=bg;c.fillRect(0,0,1080,1440)
+ const rect=(x,y,w,h,col,r=0)=>{c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+ const write=(s,x,y,max=915)=>{c.fillStyle=ink;c.fillText(s,x,y,max)}
+ c.textBaseline='top';font(38);write(q('byline').value.trim()||'生活笔记',86,84,716)
+ rect(846,70,150,76,accent,38);font(36);write(num,899,87)
+ rect(88,183,904,4,ink)
+ if(page.rows){font(+q('size').value,false);for(const r of page.rows)write(r.line,90,r.y)}
+ else{
+ let size=136,a
+ const chunks=(page.title||'输入标题，生成封面').split(/(?<=[，。！？、])/).filter(Boolean)
+ do{font(size);a=chunks.flatMap(t=>lines(t,895));if(a.length*size*1.29<860&&(size<=90||chunks.every(t=>c.measureText(t).width<=895||chars(t)>10)))break;size-=4}while(size>40)
+ const y=700-a.length*size*.645
+ rect(80,y+(a.length-1)*size*1.29+size*.77,Math.min(924,c.measureText(a.at(-1)).width+20),size*.35,accent,12)
+ a.forEach((s,i)=>write(s,88,y+i*size*1.29))
+ }
+ rect(88,1280,904,4,ink);font(36);if(page.rows)write('正文  /  '+num,88,1320)
+ if(!page.rows){rect(86,1310,240,85,bg);rect(88,1339,164,14,accent,7)}
+ write(num+'  /  '+String(pages.length||1).padStart(2,'0'),826,1320)
+ q('count').textContent=(page.rows?'正文':'封面')+' · '+(pos+1)+' / '+(pages.length||1)
+ q('prev').disabled=pos===0;q('next').disabled=pos+1>=pages.length
+ for(const k of ['one','all','copyRed'])q(k).disabled=busy||!pages.length
+ Array.from(q('palette').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+}
+function update(){
+ compose()
+ try{localStorage.setItem(store,JSON.stringify({index,...Object.fromEntries(keys.map(k=>[k,q(k).value]))}));msg('笔记已在本机保存 · 仅导入纯文本，不改变文章。')}
+ catch{msg('浏览器未能保存，请及时复制文案。')}
+}
+themes.forEach(([name,color],i)=>{let b=document.createElement('button');b.className='theme';b.innerHTML='<i style="background:'+color+'"></i>'+name;b.onclick=()=>{index=i;update()};q('palette').append(b)})
+function fill(sample=false){
+ const a=sample?['房租贵600元，少通勤1小时值吗？','两套房，怎么选？\n远一点：月租 1800 元，每天往返车费 10 元。\n近一点：月租 2400 元，步行上班。\n---\n假设每月到岗 22 天\n多花 600 元房租，能省 220 元车费。\n多付 380 元，换回 22 小时。每小时约 17.3 元。']: [document.querySelector('#articleTitle').value,document.querySelector('#editor').innerText.trim()]
+ if(!a.join('').trim())return msg('原文为空，请先输入内容。')
+ if((q('headline').value||q('note').value)&&!confirm('替换小红书编辑区的标题和正文？'))return
+ q('headline').value=a[0];q('note').value=a[1];pos=0;update()
+}
+function open(){
+ dlg.showModal()
+ let d;try{d=JSON.parse(localStorage.getItem(store))}catch{}
+ if(d){for(const k of keys)q(k).value=d[k];index=d.index;compose()}
+ else{compose();if(!q('note').value&&!q('headline').value)fill()}
+}
+const mini=document.createElement('button');mini.id='redMini';mini.textContent='小红书';document.querySelector('#platformSwitch').after(mini)
+mini.onclick=document.querySelector('#redOpen').onclick=open
+dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault()})
+dlg.addEventListener('keydown',e=>e.stopPropagation())
+q('closeRed').onclick=()=>dlg.close()
+q('sample').onclick=()=>fill(true);q('grab').onclick=()=>fill()
+q('prev').onclick=()=>{pos--;draw()};q('next').onclick=()=>{pos++;draw()}
+keys.forEach(k=>q(k).oninput=update)
+q('divide').onclick=()=>{const el=q('note');el.setRangeText('\n---\n',el.selectionStart,el.selectionEnd,'end');el.focus();update();pos=Math.min(pages.length-1,Math.max(0,pos+1));compose()}
+const clean=()=>q('note').value.replace(/^ *--- *$/gm,'').trim()
+q('copyRed').onclick=async()=>{try{await navigator.clipboard.writeText([q('headline').value,clean()].join('\n\n').trim());msg('标题与正文已复制，已去除分页符。')}catch{msg('请允许剪贴板权限后再试。')}}
+// Uncompressed ZIP entries. PNG streams are already compressed.
+const u16=n=>[n&255,n>>>8&255],u32=n=>[...u16(n),...u16(n>>>16)]
+const table=Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);return n})
+function zip(files){
+ let off=0,total=0;const blocks=[],entries=[]
+ for(const [name,data] of files){
+ const id=new TextEncoder().encode(name);let crc=-1
+ for(const v of data)crc=table[(crc^v)&255]^(crc>>>8)
+ const meta=[20,0,0,0,0,0,0,0,33,0,...u32(~crc),...u32(data.length),...u32(data.length),...u16(id.length),0,0]
+ const h=Uint8Array.from([80,75,3,4,...meta,...id]),e=Uint8Array.from([80,75,1,2,20,0,...meta,...new Array(10).fill(0),...u32(off),...id])
+ blocks.push(h,data);entries.push(e);total+=e.length;off+=h.length+data.length
+ }
+ return new Blob([...blocks,...entries,Uint8Array.from([80,75,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(total),...u32(off),0,0])],{type:'application/zip'})
+}
+async function download(all){
+ const old=pos,files=[];busy=true;dlg.inert=true
+ try{
+ for(const i of all?pages.keys():[pos]){
+ pos=i;draw()
+ const blob=await new Promise(ok=>cv.toBlob(ok,'image/png'))
+ files.push(['folio-'+String(i+1).padStart(2,'0')+'.png',new Uint8Array(await blob.arrayBuffer())])
+ }
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(all?zip(files):new Blob([files[0][1]],{type:'image/png'}))
+ a.download=all?'folio-cards.zip':files[0][0];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ msg('已生成 '+files.length+' 张图片，请查看浏览器下载。')
+ }catch{msg('导出失败，请尝试逐页保存。')}
+ finally{dlg.inert=false;busy=false;pos=old;draw()}
+}
+q('one').onclick=()=>download(false);q('all').onclick=()=>download(true)
+})()
